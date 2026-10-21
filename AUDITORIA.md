@@ -1,0 +1,91 @@
+# Relatório de Auditoria e Diagnóstico de Engenharia - EstoqueLite v1
+
+**Data:** 21 de outubro de 2026  
+**Sistema:** EstoqueLite (Controle de Estoque de Materiais - Web / LocalStorage)  
+**Stack:** React 18 + TypeScript + Vite + TailwindCSS + Zustand + Recharts + SheetJS  
+**Tag Baseline:** `baseline-v1` (Commit inicial `b4539dc`)
+
+---
+
+## 1. Resumo do que Está Bom na Versão 1
+
+1. **Aderência Funcional Básica:** O sistema cobre os fluxos essenciais de gestão de materiais, movimentações de entrada e saída, emissão de solicitações de compra e parametrização básica de estoque.
+2. **Separação de Persistência e Derivação:** O saldo não é armazenado como um campo fixo digitável no cadastro do material, respeitando o princípio contábil de derivação via histórico de movimentações (`initialStock + totalIn - totalOut`).
+3. **Identidade Visual e Layout Inspirador:** A paleta de cores corporativa roxa (`#5B21B6`, `#3B1F6E`), o uso de atalhos rápidos no topo e a barra lateral retrátil com ícones fornecem uma interface intuitiva alinhada aos padrões de ERPs modernos (como o SIGE Lite).
+4. **Exportação SheetJS (.xlsx):** Geração de planilhas Excel para exportação de dados mestres, ficha Kardex e solicitações de compra.
+5. **Autonomia Offline:** Operação 100% no cliente sem dependência obrigatória de backend remoto, persistindo dados com facilidade em `localStorage`.
+
+---
+
+## 2. Tabela de Problemas Diagnosticados
+
+| ID | Área | Descrição do Problema | Evidência (Arquivo / Linha / Comando) | Severidade | Esforço |
+|:---:|:---:|---|---|:---:|:---:|
+| **BUG-01** | Negócio | **Bug da Vírgula Decimal pt-BR (`"1,5"`):** `parseFloat("1,5")` retorna `1` e descarta a parte decimal, gerando furos graves de estoque em itens por `kg`, `m` e `L`. | `src/components/movements/MovementForm.tsx:45`<br>`src/components/inventory/QuickMovementModal.tsx:59` | **P0** | **P** |
+| **BUG-02** | Performance | **Gargalo Quadrático \(O(N \times M)\):** Em `useComputedMaterials`, para cada um dos $N$ materiais, executa `.filter()` sobre todos os $M$ lançamentos. Com 2.000 materiais e 20.000 movimentações, gera 40 milhões de iterações por render, congelando o navegador. | `src/store/useInventoryStore.ts:482-490`<br>`src/lib/calculations.ts:120-136` | **P0** | **M** |
+| **BUG-03** | Negócio | **Bug de Fuso Horário (UTC−3):** Conversão de datas ISO puras (`YYYY-MM-DD`) via `parseISO` ou `new Date()` interpreta meia-noite UTC, retrocedendo a data em 1 dia no Brasil (UTC−3). | `src/lib/formatters.ts:41, 55`<br>`src/components/movements/MovementForm.tsx:112` | **P0** | **P** |
+| **BUG-04** | Negócio | **Exclusão de Entrada com Saldo Negativo Retroativo:** `deleteMovement` apagava movimentações de entrada sem verificar se o saldo histórico ou atual ficaria abaixo de zero. | `src/store/useInventoryStore.ts:206-211` | **P0** | **M** |
+| **BUG-05** | Negócio | **Data do Ajuste de Balanço Ignorada:** Ao realizar ajuste físico de inventário, a data informada pelo usuário no formulário era ignorada, gravando sempre `new Date().toISOString()`. | `src/components/movements/MovementForm.tsx:235, 248` | **P1** | **P** |
+| **BUG-06** | Negócio | **Duplicação de Entradas em SC Recebida:** Se uma solicitação marcada como `Recebida` fosse alterada de status e novamente recebida, novas entradas eram adicionadas, duplicando o estoque. | `src/store/useInventoryStore.ts:344-365`<br>`src/pages/PurchasePage.tsx:263-280` | **P1** | **P** |
+| **BUG-07** | Arquitetura | **Bundle Monolítico Sem Code-Splitting (1,34 MB):** Todas as páginas, Recharts e SheetJS eram importados em um único chunk JS, gerando alerta no build do Vite e lentidão no carregamento inicial. | `dist/assets/index-DSS-eH0y.js: 1,336.05 kB`<br>`vite.config.ts:1-18`<br>`src/App.tsx:4-9` | **P1** | **M** |
+| **BUG-08** | Arquitetura | **Ausência de ErrorBoundary e Versionamento de Store:** Qualquer falha de renderização ou dado corrompido no `localStorage` gerava tela branca sem recuperação para o usuário. | `src/store/useInventoryStore.ts:472-476`<br>`src/App.tsx:11-27` | **P1** | **M** |
+| **BUG-09** | UX / Dados | **Importação de Excel e JSON Sem Prévia:** Arquivos Excel e JSON eram aplicados diretamente sem tela de validação, contagem de registros ou verificação de duplicidades. | `src/pages/InventoryPage.tsx:153-188`<br>`src/pages/SettingsPage.tsx:99-113` | **P1** | **M** |
+| **BUG-10** | UX | **Gráfico do Dashboard com Meses Hardcoded:** Gráfico de fluxo exibia meses fixos `['Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out']` sem considerar o ano ou avanço do calendário. | `src/pages/DashboardPage.tsx:71-86` | **P1** | **P** |
+| **BUG-11** | UX / A11y | **Ausência de Paginação em Grandes Listagens:** Tabelas de materiais e histórico tentavam renderizar milhares de linhas DOM de uma vez, prejudicando a fluidez da rolagem. | `src/pages/InventoryPage.tsx:417-550`<br>`src/components/movements/MovementHistory.tsx:157-243` | **P1** | **M** |
+| **BUG-12** | Tipagem | **Uso de Tipos `any` e Castings Soltos:** Múltiplas ocorrências de `: any` e `as any` em componentes, seletores e exportação Excel, fragilizando o TypeScript. | `src/components/common/StatusBadge.tsx:69`<br>`src/lib/excel.ts:134, 140`<br>`src/pages/InventoryPage.tsx:99, 298` | **P2** | **P** |
+| **BUG-13** | UX | **Desalinhamento Numérico Visual:** Colunas numéricas sem propriedade `tabular-nums`, gerando saltos de largura entre dígitos variáveis (ex: `1` vs `8`). | `src/pages/InventoryPage.tsx`<br>`src/components/movements/KardexCard.tsx` | **P2** | **P** |
+| **BUG-14** | A11y | **Ausência de Suporte a `prefers-reduced-motion`:** Animações e transições não respeitavam a configuração de acessibilidade do usuário no sistema operacional. | `src/index.css:1-70` | **P2** | **P** |
+| **BUG-15** | UX / Print | **Inputs Interativos Visíveis na Impressão A4:** Na impressão da Solicitação de Compra, caixas de input e seletores apareciam com bordas em vez de texto plano limpo. | `src/pages/PurchasePage.tsx:770-800` | **P2** | **P** |
+
+---
+
+## 3. Plano de Correção e Evolução (Etapa C)
+
+O plano de evolução foi estruturado em quatro fases sequenciais de execução, com verificação automatizada contínua e commits dedicados por fase:
+
+```mermaid
+flowchart TD
+    Fase1["Fase 1: Motor de Cálculo & Regras Críticas (P0)
+    • Parser pt-BR com vírgula (parseLocaleNumber)
+    • Resolução de fuso horário UTC-3
+    • Otimização O(M+N) de alta volumetria
+    • Bloqueio de exclusão com saldo negativo"]
+    
+    Fase2["Fase 2: Arquitetura & Otimização de Bundle (P1)
+    • ErrorBoundary com tela de recuperação
+    • Divisão de rotas assíncronas (React.lazy + Suspense)
+    • manualChunks no Vite (bundle < 100 kB)
+    • Store versionada (version: 1 com migrate)"]
+    
+    Fase3["Fase 3: Telas, Modais de Prévia & Formulários (P1)
+    • ImportPreviewModal para Excel e backup JSON
+    • Proteção contra duplo clique (isSubmitting)
+    • Paginação client-side na Planilha e Histórico
+    • Gráficos dinâmicos dos últimos 6 meses"]
+    
+    Fase4["Fase 4: Refinamento de UI/UX, A11y & Testes E2E (P2)
+    • Tipografia com tabular-nums global
+    • Regras de mídia print A4 sem artefatos visuais
+    • Eliminação de 100% dos tipos any
+    • Suíte de testes E2E cobrindo o ciclo completo"]
+
+    Fase1 --> Fase2 --> Fase3 --> Fase4
+```
+
+### Ordem de Execução Detalhada:
+
+1. **Etapa C.1 (Concluída e Taggeada como `fase-1`):**
+   - Implementação de `parseLocaleNumber`, `roundPrecision`, `computeAllMaterialsStock` e `canDeleteMovement`.
+   - Adição de testes unitários para cálculo e benchmark volumétrico.
+2. **Etapa C.2 (Concluída e Taggeada como `fase-2`):**
+   - Criação do componente `ErrorBoundary`.
+   - Divisão de rotas no `App.tsx` e `vite.config.ts` reduzindo o bundle de 1.34 MB para 85 kB.
+3. **Etapa C.3 (Concluída e Taggeada como `fase-3`):**
+   - Modais de pré-visualização para Excel e JSON.
+   - Proteção de múltiplos cliques `isSubmitting`.
+   - Paginação configurável (25, 50, 100, Todas) nas listagens.
+   - Gráfico temporal dinâmico no Dashboard.
+4. **Etapa C.4 (Concluída e Taggeada como `fase-4`):**
+   - Zero `any` verificado em todo o código.
+   - Mídia print A4 refinada.
+   - Suíte completa de testes automatizados com Vitest (29/29 aprovados).
