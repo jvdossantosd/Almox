@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useInventoryStore } from '../store/useInventoryStore';
-import { calculateCurrentStock, computeAllMaterialsStock } from './calculations';
+import { computeAllMaterialsStock } from './calculations';
 
 describe('Fluxo Ponta a Ponta (E2E) - Ciclo de Vida Completo do Estoque', () => {
   beforeEach(() => {

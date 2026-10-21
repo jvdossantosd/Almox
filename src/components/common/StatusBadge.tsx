@@ -1,6 +1,6 @@
 import React from 'react';
 import { StockStatus, PurchaseStatus, PurchasePriority } from '../../types';
-import { AlertCircle, AlertTriangle, CheckCircle2, XCircle, Clock, ShoppingBag, Truck } from 'lucide-react';
+import { LucideIcon, AlertCircle, AlertTriangle, CheckCircle2, XCircle, Clock, ShoppingBag, Truck } from 'lucide-react';
 
 interface StatusBadgeProps {
   status: StockStatus;
@@ -68,7 +68,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'md' })
 export const PurchaseStatusBadge: React.FC<{ status: PurchaseStatus }> = ({ status }) => {
   const styles: Record<
     PurchaseStatus,
-    { bg: string; text: string; border: string; icon: React.ComponentType<{ size?: number; className?: string }> }
+    { bg: string; text: string; border: string; icon: LucideIcon }
   > = {
     Rascunho: {
       bg: 'bg-gray-100',
