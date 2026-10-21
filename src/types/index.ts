@@ -18,7 +18,7 @@ export type MovementType = 'IN' | 'OUT';
 
 export interface Movement {
   id: string;
-  date: string; // ISO date-time string
+  date: string; // ISO date-time string local
   type: MovementType;
   isAdjustment: boolean;
   materialId: string;
@@ -58,6 +58,8 @@ export interface PurchaseRequest {
   justification: string;
   status: PurchaseStatus;
   items: PurchaseItem[];
+  movementsGenerated?: boolean;
+  receivedAt?: string;
 }
 
 export interface Settings {

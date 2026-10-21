@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import {
@@ -16,8 +17,10 @@ import {
 import {
   calculateCurrentStock,
   canPerformExit,
-  computeMaterialStock,
+  canDeleteMovement,
+  computeAllMaterialsStock,
   validateQuantityForUnit,
+  roundPrecision,
 } from '../lib/calculations';
 
 interface InventoryStoreState {
@@ -42,13 +45,14 @@ interface InventoryStoreState {
   addMovement: (
     data: Omit<Movement, 'id'>
   ) => { success: boolean; errorMessage?: string; id?: string };
-  deleteMovement: (id: string) => void;
+  deleteMovement: (id: string) => { success: boolean; message?: string };
   addInventoryAdjustment: (
     materialId: string,
     realCount: number,
     responsible: string,
     document?: string,
-    notes?: string
+    notes?: string,
+    date?: string
   ) => { success: boolean; message: string };
 
   // Ações de Solicitação de Compra
@@ -97,10 +101,13 @@ export const useInventoryStore = create<InventoryStoreState>()(
       },
 
       addMaterial: (data) => {
-        const id = `mat-${Date.now()}`;
+        const id = `mat-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
         const newMaterial: Material = {
           ...data,
           id,
+          initialStock: roundPrecision(data.initialStock),
+          minStock: roundPrecision(data.minStock),
+          unitCost: roundPrecision(data.unitCost, 2),
           active: true,
         };
         set((state) => ({
@@ -113,16 +120,24 @@ export const useInventoryStore = create<InventoryStoreState>()(
       updateMaterial: (id, updates) => {
         set((state) => ({
           materials: state.materials.map((m) =>
-            m.id === id ? { ...m, ...updates } : m
+            m.id === id
+              ? {
+                  ...m,
+                  ...updates,
+                  minStock: updates.minStock !== undefined ? roundPrecision(updates.minStock) : m.minStock,
+                  unitCost: updates.unitCost !== undefined ? roundPrecision(updates.unitCost, 2) : m.unitCost,
+                }
+              : m
           ),
         }));
         get().showToast('Material atualizado com sucesso.');
       },
 
       updateMinStock: (id, newMin) => {
+        const rounded = roundPrecision(Math.max(0, newMin));
         set((state) => ({
           materials: state.materials.map((m) =>
-            m.id === id ? { ...m, minStock: Math.max(0, newMin) } : m
+            m.id === id ? { ...m, minStock: rounded } : m
           ),
         }));
         get().showToast('Estoque mínimo atualizado com sucesso.');
@@ -166,8 +181,10 @@ export const useInventoryStore = create<InventoryStoreState>()(
           return { success: false, errorMessage: 'Material não encontrado.' };
         }
 
+        const quantity = roundPrecision(data.quantity);
+
         // Validação de formato da unidade
-        const unitValidation = validateQuantityForUnit(data.quantity, material.unit);
+        const unitValidation = validateQuantityForUnit(quantity, material.unit);
         if (!unitValidation.valid) {
           return { success: false, errorMessage: unitValidation.message };
         }
@@ -180,7 +197,7 @@ export const useInventoryStore = create<InventoryStoreState>()(
           );
           const exitCheck = canPerformExit(
             currentStock,
-            data.quantity,
+            quantity,
             settings.allowNegativeStock
           );
           if (!exitCheck.allowed) {
@@ -191,6 +208,7 @@ export const useInventoryStore = create<InventoryStoreState>()(
         const id = `mov-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
         const newMovement: Movement = {
           ...data,
+          quantity,
           id,
         };
 
@@ -199,40 +217,51 @@ export const useInventoryStore = create<InventoryStoreState>()(
         }));
 
         const actionText = data.type === 'IN' ? 'Entrada' : 'Saída';
-        get().showToast(`${actionText} de ${data.quantity} ${material.unit} registrada com sucesso!`);
+        get().showToast(`${actionText} de ${quantity} ${material.unit} registrada com sucesso!`);
         return { success: true, id };
       },
 
       deleteMovement: (id) => {
+        const { movements, materials, settings } = get();
+        const check = canDeleteMovement(id, movements, materials, settings.allowNegativeStock);
+        if (!check.allowed) {
+          get().showToast(check.message || 'Exclusão bloqueada para preservar a integridade do estoque.', 'error');
+          return { success: false, message: check.message };
+        }
+
         set((state) => ({
           movements: state.movements.filter((m) => m.id !== id),
         }));
         get().showToast('Movimentação excluída e saldos recalculados.', 'info');
+        return { success: true };
       },
 
-      addInventoryAdjustment: (materialId, realCount, responsible, document = 'BALANCO', notes) => {
+      addInventoryAdjustment: (materialId, realCount, responsible, document = 'BALANCO', notes, date) => {
         const { materials, movements } = get();
         const material = materials.find((m) => m.id === materialId);
         if (!material) {
           return { success: false, message: 'Material não encontrado.' };
         }
 
+        const safeRealCount = roundPrecision(realCount);
         const currentStock = calculateCurrentStock(
           material.initialStock,
           movements.filter((m) => m.materialId === materialId)
         );
 
-        const diff = realCount - currentStock;
+        const diff = roundPrecision(safeRealCount - currentStock);
 
-        if (diff === 0) {
+        if (Math.abs(diff) < 1e-6) {
           get().showToast('A contagem real é idêntica ao saldo do sistema. Nenhum ajuste necessário.', 'info');
           return { success: true, message: 'Sem diferença.' };
         }
 
+        const movDate = date || new Date().toISOString();
+
         if (diff > 0) {
           // Entrada de ajuste
           get().addMovement({
-            date: new Date().toISOString(),
+            date: movDate,
             type: 'IN',
             isAdjustment: true,
             materialId,
@@ -240,12 +269,12 @@ export const useInventoryStore = create<InventoryStoreState>()(
             document: document || 'AJUSTE-INV',
             counterparty: 'Ajuste de Inventário (Sobra)',
             responsible,
-            notes: notes || `Ajuste de inventário: contagem real ${realCount}, anterior ${currentStock}`,
+            notes: notes || `Ajuste de inventário: contagem real ${safeRealCount}, anterior ${currentStock}`,
           });
         } else {
           // Saída de ajuste
           get().addMovement({
-            date: new Date().toISOString(),
+            date: movDate,
             type: 'OUT',
             isAdjustment: true,
             materialId,
@@ -253,11 +282,11 @@ export const useInventoryStore = create<InventoryStoreState>()(
             document: document || 'AJUSTE-INV',
             counterparty: 'Ajuste de Inventário (Perda/Falta)',
             responsible,
-            notes: notes || `Ajuste de inventário: contagem real ${realCount}, anterior ${currentStock}`,
+            notes: notes || `Ajuste de inventário: contagem real ${safeRealCount}, anterior ${currentStock}`,
           });
         }
 
-        get().showToast(`Inventário ajustado com sucesso para o saldo ${realCount} ${material.unit}!`);
+        get().showToast(`Inventário ajustado com sucesso para o saldo ${safeRealCount} ${material.unit}!`);
         return { success: true, message: 'Ajuste realizado.' };
       },
 
@@ -278,6 +307,7 @@ export const useInventoryStore = create<InventoryStoreState>()(
           ...data,
           id,
           number: nextNumber,
+          movementsGenerated: false,
         };
 
         set((state) => ({
@@ -318,6 +348,8 @@ export const useInventoryStore = create<InventoryStoreState>()(
           number: nextNumber,
           date: new Date().toISOString(),
           status: 'Rascunho',
+          movementsGenerated: false,
+          receivedAt: undefined,
           justification: `Cópia de ${original.number}: ${original.justification}`,
         };
 
@@ -334,15 +366,22 @@ export const useInventoryStore = create<InventoryStoreState>()(
         const purchase = purchases.find((p) => p.id === id);
         if (!purchase) return { success: false, message: 'Solicitação não encontrada.' };
 
-        // Atualiza status
-        set((state) => ({
-          purchases: state.purchases.map((p) =>
-            p.id === id ? { ...p, status: newStatus } : p
-          ),
-        }));
-
         // Se marcado como "Recebida" e o usuário optou por lançar entradas automáticas
         if (newStatus === 'Recebida' && autoReceiveOptions?.autoGenerateMovements) {
+          if (purchase.movementsGenerated) {
+            // Prevenção de duplicidade: entradas já foram lançadas anteriormente para esta SC
+            set((state) => ({
+              purchases: state.purchases.map((p) =>
+                p.id === id ? { ...p, status: newStatus } : p
+              ),
+            }));
+            get().showToast(
+              `Solicitação ${purchase.number} marcada como Recebida (entradas já haviam sido geradas anteriormente).`,
+              'info'
+            );
+            return { success: true };
+          }
+
           const resp = autoReceiveOptions.responsible || purchase.requester || 'Recebimento';
           const doc = autoReceiveOptions.document || purchase.number;
 
@@ -363,11 +402,29 @@ export const useInventoryStore = create<InventoryStoreState>()(
             }
           });
 
+          set((state) => ({
+            purchases: state.purchases.map((p) =>
+              p.id === id
+                ? {
+                    ...p,
+                    status: newStatus,
+                    movementsGenerated: true,
+                    receivedAt: new Date().toISOString(),
+                  }
+                : p
+            ),
+          }));
+
           get().showToast(
             `Solicitação ${purchase.number} recebida e entradas geradas automaticamente no estoque!`,
             'success'
           );
         } else {
+          set((state) => ({
+            purchases: state.purchases.map((p) =>
+              p.id === id ? { ...p, status: newStatus } : p
+            ),
+          }));
           get().showToast(`Status da solicitação ${purchase.number} alterado para "${newStatus}".`);
         }
 
@@ -421,7 +478,7 @@ export const useInventoryStore = create<InventoryStoreState>()(
       exportDataAsJSON: () => {
         const { materials, movements, purchases, settings } = get();
         const exportObj = {
-          version: '1.0',
+          version: '1.1',
           exportedAt: new Date().toISOString(),
           materials,
           movements,
@@ -435,7 +492,7 @@ export const useInventoryStore = create<InventoryStoreState>()(
         try {
           const parsed = JSON.parse(jsonData);
           if (!parsed.materials || !Array.isArray(parsed.materials)) {
-            return { success: false, error: 'Arquivo JSON inválido: materiais não encontrados.' };
+            return { success: false, error: 'Arquivo JSON inválido: materiais não encontrados ou formato incorreto.' };
           }
           set({
             materials: parsed.materials || [],
@@ -445,8 +502,9 @@ export const useInventoryStore = create<InventoryStoreState>()(
           });
           get().showToast('Backup restaurado com sucesso!', 'success');
           return { success: true };
-        } catch (err: any) {
-          return { success: false, error: err.message || 'Falha ao processar arquivo JSON.' };
+        } catch (err: unknown) {
+          const errorMsg = err instanceof Error ? err.message : 'Falha ao processar arquivo JSON.';
+          return { success: false, error: errorMsg };
         }
       },
 
@@ -471,20 +529,36 @@ export const useInventoryStore = create<InventoryStoreState>()(
     }),
     {
       name: 'estoque-lite-storage',
+      version: 1,
+      migrate: (persistedState: unknown) => {
+        if (!persistedState || typeof persistedState !== 'object') {
+          return {
+            materials: initialMaterials,
+            movements: initialMovements,
+            purchases: initialPurchases,
+            settings: initialSettings,
+          };
+        }
+        return persistedState as InventoryStoreState;
+      },
       storage: createJSONStorage(() => localStorage),
     }
   )
 );
 
 /**
- * Seletor auxiliar para obter a lista computada de materiais ativos
+ * Seletor auxiliar memoizado e de alta performance para obter a lista computada de materiais ativos
  */
 export function useComputedMaterials(periodFilter?: { startDate?: Date; endDate?: Date }): MaterialStockComputed[] {
   const materials = useInventoryStore((state) => state.materials);
   const movements = useInventoryStore((state) => state.movements);
   const replenishFactor = useInventoryStore((state) => state.settings.replenishFactor);
 
-  return materials
-    .filter((m) => m.active)
-    .map((m) => computeMaterialStock(m, movements, replenishFactor, periodFilter));
+  const startMs = periodFilter?.startDate ? periodFilter.startDate.getTime() : null;
+  const endMs = periodFilter?.endDate ? periodFilter.endDate.getTime() : null;
+
+  return useMemo(() => {
+    const activeMaterials = materials.filter((m) => m.active);
+    return computeAllMaterialsStock(activeMaterials, movements, replenishFactor, periodFilter);
+  }, [materials, movements, replenishFactor, startMs, endMs]);
 }
