@@ -22,6 +22,7 @@ import {
   formatCurrency,
   formatNumber,
   toInputDateFormat,
+  parseLocaleNumber,
 } from '../lib/formatters';
 import {
   Plus,
@@ -96,6 +97,7 @@ export const PurchasePage: React.FC = () => {
 
   // Confirmação de exclusão
   const [purchaseToDelete, setPurchaseToDelete] = useState<PurchaseRequest | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Seletor de novo item no documento
   const [selectedNewMaterialId, setSelectedNewMaterialId] = useState('');
@@ -223,39 +225,45 @@ export const PurchasePage: React.FC = () => {
 
   const handleSaveDocument = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (isSubmitting) return;
 
     if (items.length === 0) {
       showToast('Adicione pelo menos um item à solicitação de compra.', 'error');
       return;
     }
 
-    if (activePurchaseId) {
-      updatePurchaseRequest(activePurchaseId, {
-        date: `${dateStr}T${new Date().toTimeString().slice(0, 8)}`,
-        requester: requester.trim() || 'Almoxarife',
-        department: department.trim() || 'Geral',
-        priority,
-        desiredDate,
-        suggestedSupplier: suggestedSupplier.trim(),
-        justification: justification.trim(),
-        status,
-        items,
-      });
-    } else {
-      addPurchaseRequest({
-        date: `${dateStr}T${new Date().toTimeString().slice(0, 8)}`,
-        requester: requester.trim() || 'Almoxarife',
-        department: department.trim() || 'Geral',
-        priority,
-        desiredDate,
-        suggestedSupplier: suggestedSupplier.trim(),
-        justification: justification.trim(),
-        status,
-        items,
-      });
-    }
+    setIsSubmitting(true);
+    try {
+      if (activePurchaseId) {
+        updatePurchaseRequest(activePurchaseId, {
+          date: `${dateStr}T${new Date().toTimeString().slice(0, 8)}`,
+          requester: requester.trim() || 'Almoxarife',
+          department: department.trim() || 'Geral',
+          priority,
+          desiredDate,
+          suggestedSupplier: suggestedSupplier.trim(),
+          justification: justification.trim(),
+          status,
+          items,
+        });
+      } else {
+        addPurchaseRequest({
+          date: `${dateStr}T${new Date().toTimeString().slice(0, 8)}`,
+          requester: requester.trim() || 'Almoxarife',
+          department: department.trim() || 'Geral',
+          priority,
+          desiredDate,
+          suggestedSupplier: suggestedSupplier.trim(),
+          justification: justification.trim(),
+          status,
+          items,
+        });
+      }
 
-    setMode('list');
+      setMode('list');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   // Fluxo de Status
@@ -766,7 +774,10 @@ export const PurchasePage: React.FC = () => {
                           <td className="py-2.5 px-3 text-right font-medium text-gray-600">
                             {formatNumber(mat?.minStock ?? 0)}
                           </td>
-                          <td className="py-2.5 px-3 text-right bg-purple-50/40">
+                          <td className="py-2.5 px-3 text-right bg-purple-50/40 tabular-nums">
+                            <span className="hidden print:inline font-bold">
+                              {formatNumber(item.quantity)}
+                            </span>
                             <input
                               type="number"
                               min="1"
@@ -774,30 +785,32 @@ export const PurchasePage: React.FC = () => {
                               value={item.quantity}
                               onChange={(e) =>
                                 handleUpdateItem(index, {
-                                  quantity: Math.max(1, parseFloat(e.target.value) || 0),
+                                  quantity: Math.max(1, parseLocaleNumber(e.target.value, 1)),
                                 })
                               }
-                              className="w-20 px-2 py-1 text-right font-bold text-purple-950 border border-purple-300 rounded focus:outline-none bg-white"
+                              className="w-20 px-2 py-1 text-right font-bold text-purple-950 border border-purple-300 rounded focus:outline-none bg-white print:hidden tabular-nums"
                             />
                           </td>
-                          <td className="py-2.5 px-3 text-right">
+                          <td className="py-2.5 px-3 text-right tabular-nums">
+                            <span className="hidden print:inline font-medium">
+                              {formatCurrency(item.estimatedUnitCost)}
+                            </span>
                             <input
-                              type="number"
-                              min="0"
-                              step="0.01"
+                              type="text"
+                              inputMode="decimal"
                               value={item.estimatedUnitCost}
                               onChange={(e) =>
                                 handleUpdateItem(index, {
                                   estimatedUnitCost: Math.max(
                                     0,
-                                    parseFloat(e.target.value) || 0
+                                    parseLocaleNumber(e.target.value, 0)
                                   ),
                                 })
                               }
-                              className="w-24 px-2 py-1 text-right font-medium text-gray-800 border border-gray-300 rounded focus:outline-none bg-white"
+                              className="w-24 px-2 py-1 text-right font-medium text-gray-800 border border-gray-300 rounded focus:outline-none bg-white print:hidden tabular-nums"
                             />
                           </td>
-                          <td className="py-2.5 px-4 text-right font-bold text-gray-900">
+                          <td className="py-2.5 px-4 text-right font-bold text-gray-900 tabular-nums">
                             {formatCurrency(lineTotal)}
                           </td>
                           <td className="py-2.5 px-2 text-center print:hidden">

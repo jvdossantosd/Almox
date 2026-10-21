@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useInventoryStore, useComputedMaterials } from '../../store/useInventoryStore';
 import { MovementType } from '../../types';
-import { allowsDecimals } from '../../lib/calculations';
-import { toInputDateFormat } from '../../lib/formatters';
+import { allowsDecimals, roundPrecision } from '../../lib/calculations';
+import { toInputDateFormat, parseLocaleNumber } from '../../lib/formatters';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -32,6 +32,7 @@ export const MovementForm: React.FC<{ onSuccessTabChange?: () => void }> = ({
   const [responsible, setResponsible] = useState<string>('Carlos Almoxarife');
   const [notes, setNotes] = useState<string>('');
   const [errorMsg, setErrorMsg] = useState<string>('');
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   useEffect(() => {
     if (materials.length > 0 && !materialId) {
@@ -42,35 +43,38 @@ export const MovementForm: React.FC<{ onSuccessTabChange?: () => void }> = ({
   const selectedComputed = computedList.find((c) => c.material.id === materialId);
   const selectedMaterial = selectedComputed?.material;
   const currentStock = selectedComputed?.currentStock ?? 0;
-  const numQuantity = parseFloat(quantity) || 0;
-  const numRealCount = parseFloat(realCount) || 0;
+  const numQuantity = parseLocaleNumber(quantity, 0);
+  const numRealCount = parseLocaleNumber(realCount, 0);
 
   // Projeção de saldo
   let projectedStock = currentStock;
   let adjustDifference = 0;
 
   if (operationMode === 'IN') {
-    projectedStock = currentStock + numQuantity;
+    projectedStock = roundPrecision(currentStock + numQuantity);
   } else if (operationMode === 'OUT') {
-    projectedStock = currentStock - numQuantity;
+    projectedStock = roundPrecision(currentStock - numQuantity);
   } else if (operationMode === 'ADJUST') {
-    adjustDifference = numRealCount - currentStock;
+    adjustDifference = roundPrecision(numRealCount - currentStock);
     projectedStock = numRealCount;
   }
 
   const isExitBlocked =
     operationMode === 'OUT' &&
     !settings.allowNegativeStock &&
-    projectedStock < 0;
+    projectedStock < -1e-6;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setErrorMsg('');
 
     if (!materialId) {
       setErrorMsg('Selecione um material.');
       return;
     }
+
+    const isoDate = `${dateStr}T${new Date().toTimeString().slice(0, 8)}`;
 
     if (operationMode === 'ADJUST') {
       if (realCount.trim() === '') {
@@ -82,25 +86,31 @@ export const MovementForm: React.FC<{ onSuccessTabChange?: () => void }> = ({
         return;
       }
 
-      const res = addInventoryAdjustment(
-        materialId,
-        numRealCount,
-        responsible.trim() || 'Auditor de Estoque',
-        document.trim() || 'BALANÇO',
-        notes.trim()
-      );
+      setIsSubmitting(true);
+      try {
+        const res = addInventoryAdjustment(
+          materialId,
+          numRealCount,
+          responsible.trim() || 'Auditor de Estoque',
+          document.trim() || 'BALANÇO',
+          notes.trim(),
+          isoDate
+        );
 
-      if (res.success) {
-        setRealCount('');
-        setNotes('');
-        if (onSuccessTabChange) onSuccessTabChange();
+        if (res.success) {
+          setRealCount('');
+          setNotes('');
+          if (onSuccessTabChange) onSuccessTabChange();
+        }
+      } finally {
+        setIsSubmitting(false);
       }
       return;
     }
 
     // Lançamento normal de Entrada ou Saída
     if (numQuantity <= 0) {
-      setErrorMsg('Informe uma quantidade válida maior que zero.');
+      setErrorMsg('Informe uma quantidade válida maior que zero (ex: 10 ou 1,5).');
       return;
     }
 
@@ -109,31 +119,39 @@ export const MovementForm: React.FC<{ onSuccessTabChange?: () => void }> = ({
       return;
     }
 
-    const isoDate = `${dateStr}T${new Date().toTimeString().slice(0, 8)}`;
+    if (isExitBlocked) {
+      setErrorMsg(`Saldo insuficiente! Saldo atual: ${currentStock}, saída solicitada: ${numQuantity}. O estoque não pode ficar negativo.`);
+      return;
+    }
 
-    const result = addMovement({
-      date: isoDate,
-      type: operationMode as MovementType,
-      isAdjustment: false,
-      materialId,
-      quantity: numQuantity,
-      document: document.trim() || (operationMode === 'IN' ? 'NF-AVULSA' : 'REQ-INTERNA'),
-      counterparty:
-        counterparty.trim() ||
-        (operationMode === 'IN'
-          ? selectedMaterial?.defaultSupplier || 'Fornecedor'
-          : 'Setor Interno'),
-      responsible: responsible.trim() || 'Almoxarife',
-      notes: notes.trim(),
-    });
+    setIsSubmitting(true);
+    try {
+      const result = addMovement({
+        date: isoDate,
+        type: operationMode as MovementType,
+        isAdjustment: false,
+        materialId,
+        quantity: numQuantity,
+        document: document.trim() || (operationMode === 'IN' ? 'NF-AVULSA' : 'REQ-INTERNA'),
+        counterparty:
+          counterparty.trim() ||
+          (operationMode === 'IN'
+            ? selectedMaterial?.defaultSupplier || 'Fornecedor'
+            : 'Setor Interno'),
+        responsible: responsible.trim() || 'Almoxarife',
+        notes: notes.trim(),
+      });
 
-    if (result.success) {
-      setQuantity('');
-      setDocument('');
-      setNotes('');
-      if (onSuccessTabChange) onSuccessTabChange();
-    } else {
-      setErrorMsg(result.errorMessage || 'Falha ao registrar movimentação.');
+      if (result.success) {
+        setQuantity('');
+        setDocument('');
+        setNotes('');
+        if (onSuccessTabChange) onSuccessTabChange();
+      } else {
+        setErrorMsg(result.errorMessage || 'Falha ao registrar movimentação.');
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 

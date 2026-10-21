@@ -2,7 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { Modal } from '../common/Modal';
 import { Material, UnitType } from '../../types';
 import { useInventoryStore } from '../../store/useInventoryStore';
-import { Check, Plus } from 'lucide-react';
+import { allowsDecimals } from '../../lib/calculations';
+import { parseLocaleNumber } from '../../lib/formatters';
+import { Check, Plus, AlertCircle } from 'lucide-react';
 
 interface MaterialFormModalProps {
   isOpen: boolean;
@@ -31,8 +33,12 @@ export const MaterialFormModal: React.FC<MaterialFormModalProps> = ({
   const [unitCost, setUnitCost] = useState('0');
   const [newCategoryInput, setNewCategoryInput] = useState('');
   const [showAddCat, setShowAddCat] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
+    setErrorMsg('');
+    setIsSubmitting(false);
     if (materialToEdit) {
       setCode(materialToEdit.code);
       setName(materialToEdit.name);
@@ -58,33 +64,75 @@ export const MaterialFormModal: React.FC<MaterialFormModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !code.trim()) return;
+    if (isSubmitting) return;
+    setErrorMsg('');
 
-    if (materialToEdit) {
-      updateMaterial(materialToEdit.id, {
-        code: code.trim(),
-        name: name.trim(),
-        category: category.trim(),
-        unit,
-        minStock: Math.max(0, parseFloat(minStock) || 0),
-        location: location.trim(),
-        defaultSupplier: defaultSupplier.trim(),
-        unitCost: Math.max(0, parseFloat(unitCost) || 0),
-      });
-    } else {
-      addMaterial({
-        code: code.trim(),
-        name: name.trim(),
-        category: category.trim(),
-        unit,
-        initialStock: Math.max(0, parseFloat(initialStock) || 0),
-        minStock: Math.max(0, parseFloat(minStock) || 0),
-        location: location.trim(),
-        defaultSupplier: defaultSupplier.trim(),
-        unitCost: Math.max(0, parseFloat(unitCost) || 0),
-      });
+    if (!name.trim() || !code.trim()) {
+      setErrorMsg('Preencha os campos obrigatórios (Código e Nome).');
+      return;
     }
-    onClose();
+
+    const numMin = parseLocaleNumber(minStock, -1);
+    if (numMin < 0) {
+      setErrorMsg('Informe um estoque mínimo válido (maior ou igual a zero).');
+      return;
+    }
+
+    const numInitial = parseLocaleNumber(initialStock, 0);
+    if (numInitial < 0) {
+      setErrorMsg('O estoque inicial não pode ser negativo.');
+      return;
+    }
+
+    // Validação de número inteiro para unidades não-decimais
+    if (!allowsDecimals(unit)) {
+      if (!Number.isInteger(numMin)) {
+        setErrorMsg(`A unidade "${unit}" aceita apenas números inteiros no estoque mínimo.`);
+        return;
+      }
+      if (!materialToEdit && !Number.isInteger(numInitial)) {
+        setErrorMsg(`A unidade "${unit}" aceita apenas números inteiros no estoque inicial.`);
+        return;
+      }
+    }
+
+    const numCost = parseLocaleNumber(unitCost, 0);
+    if (numCost < 0) {
+      setErrorMsg('O custo unitário não pode ser negativo.');
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      if (materialToEdit) {
+        updateMaterial(materialToEdit.id, {
+          code: code.trim(),
+          name: name.trim(),
+          category: category.trim(),
+          unit,
+          minStock: numMin,
+          location: location.trim(),
+          defaultSupplier: defaultSupplier.trim(),
+          unitCost: numCost,
+        });
+      } else {
+        addMaterial({
+          code: code.trim(),
+          name: name.trim(),
+          category: category.trim(),
+          unit,
+          initialStock: numInitial,
+          minStock: numMin,
+          location: location.trim(),
+          defaultSupplier: defaultSupplier.trim(),
+          unitCost: numCost,
+        });
+      }
+      onClose();
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleCreateCategory = () => {
@@ -105,6 +153,13 @@ export const MaterialFormModal: React.FC<MaterialFormModalProps> = ({
       maxWidth="lg"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
+        {errorMsg && (
+          <div className="flex items-center gap-2 p-3 text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-xl">
+            <AlertCircle size={16} className="shrink-0 text-rose-600" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
         {/* Código e Nome */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
@@ -162,7 +217,7 @@ export const MaterialFormModal: React.FC<MaterialFormModalProps> = ({
                 <button
                   type="button"
                   onClick={handleCreateCategory}
-                  className="px-2 py-1 bg-purple-600 text-white rounded-lg text-xs"
+                  className="px-2 py-1 bg-purple-600 text-white rounded-lg text-xs font-semibold"
                 >
                   OK
                 </button>
@@ -208,14 +263,14 @@ export const MaterialFormModal: React.FC<MaterialFormModalProps> = ({
               Estoque Inicial
             </label>
             <input
-              type="number"
-              step={unit === 'kg' || unit === 'm' || unit === 'L' ? '0.01' : '1'}
-              min="0"
+              type="text"
+              inputMode="decimal"
               disabled={!!materialToEdit}
               value={initialStock}
               onChange={(e) => setInitialStock(e.target.value)}
-              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 disabled:bg-gray-100 disabled:text-gray-500"
-              title={materialToEdit ? 'Estoque inicial só pode ser definido no cadastro' : ''}
+              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 disabled:bg-gray-100 disabled:text-gray-500 tabular-nums"
+              placeholder="Ex: 10 ou 1,5"
+              title={materialToEdit ? 'Estoque inicial só pode ser definido no momento do cadastro' : ''}
             />
           </div>
 
@@ -224,12 +279,12 @@ export const MaterialFormModal: React.FC<MaterialFormModalProps> = ({
               Estoque Mínimo *
             </label>
             <input
-              type="number"
-              step={unit === 'kg' || unit === 'm' || unit === 'L' ? '0.01' : '1'}
-              min="0"
+              type="text"
+              inputMode="decimal"
               value={minStock}
               onChange={(e) => setMinStock(e.target.value)}
-              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 font-semibold text-purple-900"
+              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 font-semibold text-purple-900 tabular-nums"
+              placeholder="Ex: 50 ou 2,5"
               required
             />
           </div>
@@ -239,12 +294,12 @@ export const MaterialFormModal: React.FC<MaterialFormModalProps> = ({
               Custo Unitário (R$)
             </label>
             <input
-              type="number"
-              step="0.01"
-              min="0"
+              type="text"
+              inputMode="decimal"
               value={unitCost}
               onChange={(e) => setUnitCost(e.target.value)}
-              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500"
+              placeholder="Ex: 14,50"
+              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 tabular-nums"
             />
           </div>
         </div>
@@ -283,16 +338,18 @@ export const MaterialFormModal: React.FC<MaterialFormModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50"
+            disabled={isSubmitting}
+            className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors disabled:opacity-50"
           >
             Cancelar
           </button>
           <button
             type="submit"
-            className="flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-sige-purple hover:bg-purple-800 rounded-xl shadow-md transition-colors"
+            disabled={isSubmitting}
+            className="flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-sige-purple hover:bg-purple-800 rounded-xl shadow-md transition-colors disabled:opacity-50"
           >
             <Check size={16} />
-            <span>{materialToEdit ? 'Salvar Alterações' : 'Cadastrar Material'}</span>
+            <span>{isSubmitting ? 'Salvando...' : materialToEdit ? 'Salvar Alterações' : 'Cadastrar Material'}</span>
           </button>
         </div>
       </form>

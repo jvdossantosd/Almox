@@ -66,10 +66,20 @@ export const DashboardPage: React.FC = () => {
     (p) => p.status !== 'Recebida' && p.status !== 'Cancelada'
   ).length;
 
-  // 2. Gráfico "Fluxo de Estoque" por mês (últimos 6 meses)
+  // 2. Gráfico "Fluxo de Estoque" por mês (últimos 6 meses dinâmicos)
   const chartData = useMemo(() => {
-    const months = ['Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out'];
-    const monthIndexes = [4, 5, 6, 7, 8, 9]; // Maio a Outubro
+    const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+    const now = new Date();
+    const last6Months: Array<{ year: number; month: number; label: string }> = [];
+
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      last6Months.push({
+        year: d.getFullYear(),
+        month: d.getMonth(),
+        label: monthNames[d.getMonth()],
+      });
+    }
 
     // Map para lookup de custo de cada material
     const costMap = new Map(materials.map((m) => [m.id, m.unitCost || 0]));
@@ -79,10 +89,10 @@ export const DashboardPage: React.FC = () => {
       0
     );
 
-    return monthIndexes.map((mIdx, idx) => {
+    return last6Months.map((slot) => {
       const monthMovements = movements.filter((m) => {
         const d = new Date(m.date);
-        return d.getMonth() === mIdx;
+        return d.getMonth() === slot.month && d.getFullYear() === slot.year;
       });
 
       const inMovements = monthMovements.filter((m) => m.type === 'IN');
@@ -103,7 +113,7 @@ export const DashboardPage: React.FC = () => {
       cumulativeStockValue = Math.max(0, cumulativeStockValue + inValue - outValue);
 
       return {
-        mes: months[idx],
+        mes: slot.label,
         'Entradas (R$)': Math.round(inValue),
         'Saídas (R$)': Math.round(outValue),
         'Valor Total em Estoque': Math.round(cumulativeStockValue),
@@ -217,7 +227,11 @@ export const DashboardPage: React.FC = () => {
                   />
                   <Tooltip
                     formatter={(value: any) =>
-                      chartMode === 'valor' ? formatCurrency(value) : value
+                      typeof value === 'number'
+                        ? chartMode === 'valor'
+                          ? formatCurrency(value)
+                          : formatNumber(value)
+                        : String(value ?? '')
                     }
                   />
                   <Legend wrapperStyle={{ fontSize: 12, paddingTop: 10 }} />

@@ -1,6 +1,8 @@
 import React, { useState, useRef } from 'react';
 import { useInventoryStore } from '../store/useInventoryStore';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
+import { Modal } from '../components/common/Modal';
+import { parseLocaleNumber, formatDateTime } from '../lib/formatters';
 import {
   Save,
   Download,
@@ -13,6 +15,7 @@ import {
   Truck,
   Plus,
   X,
+  CheckCircle2,
 } from 'lucide-react';
 
 export const SettingsPage: React.FC = () => {
@@ -45,11 +48,21 @@ export const SettingsPage: React.FC = () => {
   const [clearConfirmOpen1, setClearConfirmOpen1] = useState(false);
   const [clearConfirmOpen2, setClearConfirmOpen2] = useState(false);
 
+  // Pré-visualização de Backup JSON
+  const [jsonPreviewData, setJsonPreviewData] = useState<{
+    rawContent: string;
+    version?: string;
+    materialsCount: number;
+    movementsCount: number;
+    purchasesCount: number;
+    exportedAt?: string;
+  } | null>(null);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleSaveGeneral = (e: React.FormEvent) => {
     e.preventDefault();
-    const factorNum = parseFloat(replenishFactor) || 2;
+    const factorNum = parseLocaleNumber(replenishFactor, 2);
     updateSettings({
       systemName: systemName.trim() || 'EstoqueLite',
       companyName: companyName.trim() || 'Minha Empresa',
@@ -102,14 +115,37 @@ export const SettingsPage: React.FC = () => {
 
     const reader = new FileReader();
     reader.onload = (event) => {
-      const content = event.target?.result as string;
-      const res = importDataFromJSON(content);
-      if (!res.success) {
-        showToast(res.error || 'Erro ao importar backup.', 'error');
+      try {
+        const content = event.target?.result as string;
+        const parsed = JSON.parse(content);
+        if (!parsed.materials || !Array.isArray(parsed.materials)) {
+          showToast('Arquivo JSON inválido: nenhum material encontrado.', 'error');
+          return;
+        }
+
+        setJsonPreviewData({
+          rawContent: content,
+          version: parsed.version || '1.0',
+          materialsCount: parsed.materials.length,
+          movementsCount: Array.isArray(parsed.movements) ? parsed.movements.length : 0,
+          purchasesCount: Array.isArray(parsed.purchases) ? parsed.purchases.length : 0,
+          exportedAt: parsed.exportedAt,
+        });
+      } catch {
+        showToast('Falha ao processar arquivo JSON. Verifique se o arquivo não está corrompido.', 'error');
       }
     };
     reader.readAsText(file);
     if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleConfirmJSONRestore = () => {
+    if (!jsonPreviewData) return;
+    const res = importDataFromJSON(jsonPreviewData.rawContent);
+    if (!res.success) {
+      showToast(res.error || 'Erro ao importar backup.', 'error');
+    }
+    setJsonPreviewData(null);
   };
 
   return (
@@ -420,6 +456,66 @@ export const SettingsPage: React.FC = () => {
         }}
         onCancel={() => setClearConfirmOpen2(false)}
       />
+
+      {/* Modal de Prévia e Validação do Backup JSON */}
+      {jsonPreviewData && (
+        <Modal
+          isOpen={!!jsonPreviewData}
+          onClose={() => setJsonPreviewData(null)}
+          title="Prévia do Backup de Dados (JSON)"
+          subtitle="Verifique as informações do arquivo antes de restaurar o banco de dados"
+          maxWidth="md"
+        >
+          <div className="space-y-4">
+            <div className="p-4 bg-purple-50/70 border border-purple-200 rounded-xl space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-gray-500 font-medium">Versão do Formato:</span>
+                <span className="font-mono font-bold text-purple-900">{jsonPreviewData.version || '1.0'}</span>
+              </div>
+              {jsonPreviewData.exportedAt && (
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-gray-500 font-medium">Data de Exportação:</span>
+                  <span className="font-medium text-gray-800">{formatDateTime(jsonPreviewData.exportedAt)}</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-gray-500 font-medium">Total de Materiais:</span>
+                <span className="font-bold text-gray-900 tabular-nums">{jsonPreviewData.materialsCount} itens</span>
+              </div>
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-gray-500 font-medium">Histórico de Movimentações:</span>
+                <span className="font-bold text-gray-900 tabular-nums">{jsonPreviewData.movementsCount} lançamentos</span>
+              </div>
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-gray-500 font-medium">Solicitações de Compra:</span>
+                <span className="font-bold text-gray-900 tabular-nums">{jsonPreviewData.purchasesCount} documentos</span>
+              </div>
+            </div>
+
+            <p className="text-xs text-amber-800 bg-amber-50 p-3 rounded-xl border border-amber-200 leading-relaxed">
+              <strong>Atenção:</strong> A restauração irá substituir os registros atuais do sistema pelos dados deste arquivo. Recomendamos fazer um backup antes se houver dados não salvos.
+            </p>
+
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={() => setJsonPreviewData(null)}
+                className="px-4 py-2 text-xs sm:text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmJSONRestore}
+                className="flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-sige-purple hover:bg-purple-800 rounded-xl shadow-md transition-colors"
+              >
+                <CheckCircle2 size={16} />
+                <span>Confirmar Restauração</span>
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 };

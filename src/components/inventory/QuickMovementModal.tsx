@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Modal } from '../common/Modal';
 import { useInventoryStore, useComputedMaterials } from '../../store/useInventoryStore';
 import { MovementType } from '../../types';
-import { allowsDecimals } from '../../lib/calculations';
+import { allowsDecimals, roundPrecision } from '../../lib/calculations';
+import { parseLocaleNumber } from '../../lib/formatters';
 import { ArrowDownLeft, ArrowUpRight, AlertCircle, CheckCircle2 } from 'lucide-react';
 
 interface QuickMovementModalProps {
@@ -31,6 +32,7 @@ export const QuickMovementModal: React.FC<QuickMovementModalProps> = ({
   const [responsible, setResponsible] = useState<string>('Carlos Almoxarife');
   const [notes, setNotes] = useState<string>('');
   const [errorMsg, setErrorMsg] = useState<string>('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     setType(defaultType);
@@ -50,23 +52,26 @@ export const QuickMovementModal: React.FC<QuickMovementModalProps> = ({
       setQuantity('');
       setDocument('');
       setNotes('');
+      setIsSubmitting(false);
     }
   }, [isOpen]);
 
   const selectedComputed = computedList.find((c) => c.material.id === materialId);
   const selectedMaterial = selectedComputed?.material;
   const currentStock = selectedComputed?.currentStock ?? 0;
-  const numQuantity = parseFloat(quantity) || 0;
+  const numQuantity = parseLocaleNumber(quantity, 0);
 
   // Cálculo do saldo projetado após o lançamento
-  const projectedStock =
-    type === 'IN' ? currentStock + numQuantity : currentStock - numQuantity;
+  const projectedStock = roundPrecision(
+    type === 'IN' ? currentStock + numQuantity : currentStock - numQuantity
+  );
 
   const isExitBlocked =
-    type === 'OUT' && !settings.allowNegativeStock && projectedStock < 0;
+    type === 'OUT' && !settings.allowNegativeStock && projectedStock < -1e-6;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setErrorMsg('');
 
     if (!materialId) {
@@ -75,7 +80,7 @@ export const QuickMovementModal: React.FC<QuickMovementModalProps> = ({
     }
 
     if (numQuantity <= 0) {
-      setErrorMsg('Informe uma quantidade válida maior que zero.');
+      setErrorMsg('Informe uma quantidade válida maior que zero (ex: 10 ou 1,5).');
       return;
     }
 
@@ -84,24 +89,34 @@ export const QuickMovementModal: React.FC<QuickMovementModalProps> = ({
       return;
     }
 
-    const result = addMovement({
-      date: new Date().toISOString(),
-      type,
-      isAdjustment: false,
-      materialId,
-      quantity: numQuantity,
-      document: document.trim() || (type === 'IN' ? 'NF-AVULSA' : 'REQ-INTERNA'),
-      counterparty:
-        counterparty.trim() ||
-        (type === 'IN' ? selectedMaterial?.defaultSupplier || 'Fornecedor' : 'Setor Interno'),
-      responsible: responsible.trim() || 'Almoxarife',
-      notes: notes.trim(),
-    });
+    if (isExitBlocked) {
+      setErrorMsg(`Saldo insuficiente! Saldo atual: ${currentStock}, saída solicitada: ${numQuantity}. O estoque não pode ficar negativo.`);
+      return;
+    }
 
-    if (result.success) {
-      onClose();
-    } else {
-      setErrorMsg(result.errorMessage || 'Falha ao registrar movimentação.');
+    setIsSubmitting(true);
+    try {
+      const result = addMovement({
+        date: new Date().toISOString(),
+        type,
+        isAdjustment: false,
+        materialId,
+        quantity: numQuantity,
+        document: document.trim() || (type === 'IN' ? 'NF-AVULSA' : 'REQ-INTERNA'),
+        counterparty:
+          counterparty.trim() ||
+          (type === 'IN' ? selectedMaterial?.defaultSupplier || 'Fornecedor' : 'Setor Interno'),
+        responsible: responsible.trim() || 'Almoxarife',
+        notes: notes.trim(),
+      });
+
+      if (result.success) {
+        onClose();
+      } else {
+        setErrorMsg(result.errorMessage || 'Falha ao registrar movimentação.');
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -143,8 +158,8 @@ export const QuickMovementModal: React.FC<QuickMovementModalProps> = ({
         </div>
 
         {errorMsg && (
-          <div className="flex items-center gap-2 p-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl animate-in fade-in">
-            <AlertCircle size={18} className="shrink-0 text-red-500" />
+          <div className="flex items-center gap-2 p-3 text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-xl">
+            <AlertCircle size={16} className="shrink-0 text-rose-600" />
             <span>{errorMsg}</span>
           </div>
         )}
@@ -157,160 +172,142 @@ export const QuickMovementModal: React.FC<QuickMovementModalProps> = ({
           <select
             value={materialId}
             onChange={(e) => setMaterialId(e.target.value)}
-            className="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-shadow"
+            className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 font-medium"
             required
           >
-            <option value="" disabled>
-              Selecione o material...
-            </option>
             {materials
               .filter((m) => m.active)
-              .map((m) => {
-                const comp = computedList.find((c) => c.material.id === m.id);
-                return (
-                  <option key={m.id} value={m.id}>
-                    {m.code} - {m.name} (Saldo: {comp?.currentStock ?? 0} {m.unit})
-                  </option>
-                );
-              })}
+              .map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.code} - {m.name} ({m.unit})
+                </option>
+              ))}
           </select>
         </div>
 
-        {/* Quantidade e Unidade com Preview em Tempo Real */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {/* Quantidade e Saldo Projetado */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
           <div>
             <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
               Quantidade ({selectedMaterial?.unit || 'un'}) *
             </label>
             <input
-              type="number"
-              step={selectedMaterial && allowsDecimals(selectedMaterial.unit) ? '0.01' : '1'}
-              min="0.01"
+              type="text"
+              inputMode="decimal"
               value={quantity}
               onChange={(e) => setQuantity(e.target.value)}
-              placeholder="0"
-              className="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent font-medium"
+              placeholder="Ex: 10 ou 1,5"
+              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 font-bold tabular-nums"
               required
             />
           </div>
 
+          <div className="p-3 bg-purple-50/70 border border-purple-100 rounded-xl">
+            <span className="text-[11px] text-gray-500 block">Saldo Atual vs Projetado:</span>
+            <div className="flex items-center justify-between mt-0.5">
+              <span className="text-sm font-semibold text-gray-700 tabular-nums">
+                {currentStock} {selectedMaterial?.unit}
+              </span>
+              <span className="text-gray-400">→</span>
+              <span
+                className={`text-sm font-bold tabular-nums ${
+                  projectedStock < 0
+                    ? 'text-rose-600'
+                    : type === 'IN'
+                    ? 'text-emerald-700'
+                    : 'text-purple-900'
+                }`}
+              >
+                {projectedStock} {selectedMaterial?.unit}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Documento e Contraparte */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
-              Documento (NF / Req.)
+              {type === 'IN' ? 'Nota Fiscal (NF)' : 'Nº da Requisição'}
             </label>
             <input
               type="text"
               value={document}
               onChange={(e) => setDocument(e.target.value)}
-              placeholder={type === 'IN' ? 'Ex: NF-9840' : 'Ex: REQ-203'}
-              className="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              placeholder={type === 'IN' ? 'Ex: NF-10450' : 'Ex: REQ-089'}
+              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 font-mono"
             />
           </div>
-        </div>
 
-        {/* Card de Projeção em Tempo Real: Saldo Atual -> Novo Saldo */}
-        {selectedMaterial && (
-          <div
-            className={`p-3.5 rounded-xl border flex items-center justify-between text-xs sm:text-sm ${
-              isExitBlocked
-                ? 'bg-red-50 border-red-200 text-red-800'
-                : 'bg-purple-50/70 border-purple-100 text-purple-950'
-            }`}
-          >
-            <div>
-              <span className="text-gray-500 block text-xs">Saldo Atual:</span>
-              <span className="font-semibold text-gray-800">
-                {currentStock} {selectedMaterial.unit}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2 font-bold text-base">
-              <span>→</span>
-            </div>
-
-            <div>
-              <span className="text-gray-500 block text-xs">Saldo Após Lançamento:</span>
-              <span
-                className={`font-bold ${
-                  isExitBlocked
-                    ? 'text-red-600'
-                    : projectedStock < selectedMaterial.minStock
-                    ? 'text-amber-600'
-                    : 'text-emerald-700'
-                }`}
-              >
-                {numQuantity > 0 ? projectedStock : currentStock} {selectedMaterial.unit}
-              </span>
-            </div>
-          </div>
-        )}
-
-        {/* Destino/Fornecedor e Responsável */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
-              {type === 'IN' ? 'Fornecedor' : 'Setor / Destino'}
+              {type === 'IN' ? 'Fornecedor' : 'Setor de Destino'}
             </label>
             <input
               type="text"
               value={counterparty}
               onChange={(e) => setCounterparty(e.target.value)}
-              placeholder={type === 'IN' ? 'Nome do fornecedor' : 'Ex: Manutenção, TI, Obra'}
-              className="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              placeholder={type === 'IN' ? 'Ex: Global Tech' : 'Ex: Produção / Manutenção'}
+              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500"
             />
           </div>
+        </div>
 
+        {/* Responsável e Observações */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
-              Responsável *
+              Responsável
             </label>
             <input
               type="text"
               value={responsible}
               onChange={(e) => setResponsible(e.target.value)}
-              placeholder="Quem realizou ou autorizou"
-              className="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-              required
+              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+              Observações
+            </label>
+            <input
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Opcional..."
+              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500"
             />
           </div>
         </div>
 
-        {/* Observações */}
-        <div>
-          <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
-            Observações
-          </label>
-          <input
-            type="text"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Informações adicionais opcionais"
-            className="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-          />
-        </div>
-
-        {/* Botões do Rodapé */}
+        {/* Rodapé */}
         <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors"
+            disabled={isSubmitting}
+            className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors disabled:opacity-50"
           >
             Cancelar
           </button>
           <button
             type="submit"
-            disabled={isExitBlocked}
-            className={`flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white rounded-xl shadow-md transition-all ${
-              isExitBlocked
-                ? 'bg-gray-400 cursor-not-allowed'
-                : type === 'IN'
-                ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20'
-                : 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/20'
+            disabled={isSubmitting || isExitBlocked}
+            className={`flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white rounded-xl shadow-md transition-colors disabled:opacity-50 ${
+              type === 'IN'
+                ? 'bg-emerald-600 hover:bg-emerald-700'
+                : 'bg-amber-600 hover:bg-amber-700'
             }`}
           >
             <CheckCircle2 size={16} />
-            <span>Confirmar {type === 'IN' ? 'Entrada' : 'Saída'}</span>
+            <span>
+              {isSubmitting
+                ? 'Lançando...'
+                : type === 'IN'
+                ? 'Confirmar Entrada'
+                : 'Confirmar Saída'}
+            </span>
           </button>
         </div>
       </form>

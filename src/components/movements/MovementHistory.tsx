@@ -11,6 +11,8 @@ import {
   Search,
   Calendar,
   X,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 
 export const MovementHistory: React.FC = () => {
@@ -23,6 +25,10 @@ export const MovementHistory: React.FC = () => {
   const [typeFilter, setTypeFilter] = useState<'TODOS' | 'IN' | 'OUT' | 'ADJUST'>('TODOS');
   const [startDateStr, setStartDateStr] = useState('');
   const [endDateStr, setEndDateStr] = useState('');
+
+  // Paginação
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(50);
 
   const [movementToDelete, setMovementToDelete] = useState<Movement | null>(null);
 
@@ -65,6 +71,17 @@ export const MovementHistory: React.FC = () => {
     });
   }, [movements, materialsMap, searchTerm, selectedMaterialId, typeFilter, startDateStr, endDateStr]);
 
+  // Paginação
+  const totalItems = filteredMovements.length;
+  const effectivePageSize = pageSize > 0 ? pageSize : totalItems;
+  const totalPages = Math.max(1, Math.ceil(totalItems / effectivePageSize));
+
+  const paginatedMovements = useMemo(() => {
+    if (pageSize <= 0) return filteredMovements;
+    const start = (currentPage - 1) * pageSize;
+    return filteredMovements.slice(start, start + pageSize);
+  }, [filteredMovements, currentPage, pageSize]);
+
   return (
     <div className="space-y-4">
       {/* Barra de Filtros */}
@@ -75,13 +92,19 @@ export const MovementHistory: React.FC = () => {
           <input
             type="text"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setCurrentPage(1);
+            }}
             placeholder="Buscar por documento, fornecedor, destino..."
             className="w-full pl-9 pr-3.5 py-2 text-xs sm:text-sm bg-gray-50/70 border border-gray-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-500"
           />
           {searchTerm && (
             <button
-              onClick={() => setSearchTerm('')}
+              onClick={() => {
+                setSearchTerm('');
+                setCurrentPage(1);
+              }}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
             >
               <X size={14} />
@@ -94,7 +117,10 @@ export const MovementHistory: React.FC = () => {
           {/* Material */}
           <select
             value={selectedMaterialId}
-            onChange={(e) => setSelectedMaterialId(e.target.value)}
+            onChange={(e) => {
+              setSelectedMaterialId(e.target.value);
+              setCurrentPage(1);
+            }}
             className="py-1.5 px-2.5 bg-gray-50/70 border border-gray-200 rounded-xl text-xs sm:text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-500 max-w-[200px] truncate"
           >
             <option value="TODOS">Todos Materiais</option>
@@ -108,7 +134,10 @@ export const MovementHistory: React.FC = () => {
           {/* Tipo */}
           <select
             value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value as any)}
+            onChange={(e) => {
+              setTypeFilter(e.target.value as any);
+              setCurrentPage(1);
+            }}
             className="py-1.5 px-2.5 bg-gray-50/70 border border-gray-200 rounded-xl text-xs sm:text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-500"
           >
             <option value="TODOS">Todos os Tipos</option>
@@ -123,16 +152,35 @@ export const MovementHistory: React.FC = () => {
             <input
               type="date"
               value={startDateStr}
-              onChange={(e) => setStartDateStr(e.target.value)}
+              onChange={(e) => {
+                setStartDateStr(e.target.value);
+                setCurrentPage(1);
+              }}
               className="bg-transparent text-xs text-gray-700 focus:outline-none"
             />
             <span className="text-gray-400">até</span>
             <input
               type="date"
               value={endDateStr}
-              onChange={(e) => setEndDateStr(e.target.value)}
+              onChange={(e) => {
+                setEndDateStr(e.target.value);
+                setCurrentPage(1);
+              }}
               className="bg-transparent text-xs text-gray-700 focus:outline-none"
             />
+            {(startDateStr || endDateStr) && (
+              <button
+                onClick={() => {
+                  setStartDateStr('');
+                  setEndDateStr('');
+                  setCurrentPage(1);
+                }}
+                className="p-0.5 text-gray-400 hover:text-gray-600 rounded"
+                title="Limpar período"
+              >
+                <X size={12} />
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -155,20 +203,20 @@ export const MovementHistory: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {filteredMovements.length === 0 ? (
+              {paginatedMovements.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="py-12 text-center text-gray-500">
                     Nenhuma movimentação encontrada com os filtros selecionados.
                   </td>
                 </tr>
               ) : (
-                filteredMovements.map((m) => {
+                paginatedMovements.map((m) => {
                   const mat = materialsMap.get(m.materialId);
 
                   return (
                     <tr key={m.id} className="hover:bg-purple-50/20 transition-colors">
                       {/* Data / Hora */}
-                      <td className="py-3 px-4 whitespace-nowrap text-gray-600 text-xs">
+                      <td className="py-3 px-4 whitespace-nowrap text-gray-600 text-xs tabular-nums">
                         {formatDateTime(m.date)}
                       </td>
 
@@ -204,7 +252,7 @@ export const MovementHistory: React.FC = () => {
                       </td>
 
                       {/* Quantidade */}
-                      <td className="py-3 px-3 text-right font-bold text-sm">
+                      <td className="py-3 px-3 text-right font-bold text-sm tabular-nums">
                         <span
                           className={
                             m.type === 'IN' ? 'text-emerald-700' : 'text-amber-700'
@@ -244,10 +292,51 @@ export const MovementHistory: React.FC = () => {
           </table>
         </div>
 
-        {/* Rodapé da tabela com contagem */}
-        <div className="bg-gray-50 px-4 py-2.5 border-t border-gray-200 text-xs text-gray-500 flex justify-between items-center">
-          <span>{filteredMovements.length} movimentações no histórico</span>
-          <span>A exclusão recalcula automaticamente os saldos do estoque</span>
+        {/* Rodapé da tabela com paginação */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 bg-gray-50/70 border-t border-gray-200 text-xs text-gray-600">
+          <div className="flex items-center gap-2">
+            <span>Linhas por página:</span>
+            <select
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                setCurrentPage(1);
+              }}
+              className="py-1 px-2 border border-gray-300 rounded-lg bg-white font-medium text-xs focus:ring-1 focus:ring-purple-500"
+            >
+              <option value="25">25</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+              <option value="-1">Todas ({totalItems})</option>
+            </select>
+            <span className="text-gray-400">|</span>
+            <span className="tabular-nums">
+              Exibindo {totalItems > 0 ? (currentPage - 1) * effectivePageSize + 1 : 0} -{' '}
+              {Math.min(currentPage * effectivePageSize, totalItems)} de {totalItems} movimentações
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              disabled={currentPage <= 1}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-40 disabled:pointer-events-none font-medium transition-colors"
+            >
+              <ChevronLeft size={14} />
+              <span>Anterior</span>
+            </button>
+            <span className="px-2 font-semibold text-gray-800 tabular-nums">
+              {currentPage} de {totalPages}
+            </span>
+            <button
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              disabled={currentPage >= totalPages}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-40 disabled:pointer-events-none font-medium transition-colors"
+            >
+              <span>Próxima</span>
+              <ChevronRight size={14} />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -260,7 +349,7 @@ export const MovementHistory: React.FC = () => {
             movementToDelete.type === 'IN' ? 'Entrada' : 'Saída'
           } de ${movementToDelete.quantity} unidades (Doc: ${
             movementToDelete.document
-          })? Todos os saldos deste material serão recalculados imediatamente.`}
+          })? O saldo será recalculado e a exclusão será bloqueada se deixar o saldo negativo.`}
           confirmLabel="Excluir Movimentação"
           onConfirm={() => {
             deleteMovement(movementToDelete.id);
