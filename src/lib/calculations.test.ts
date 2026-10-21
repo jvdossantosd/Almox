@@ -5,7 +5,6 @@ import {
   calculateSuggestedPurchaseQuantity,
   canPerformExit,
   validateQuantityForUnit,
-  computeMaterialStock,
   computeAllMaterialsStock,
   canDeleteMovement,
   roundPrecision,
