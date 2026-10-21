@@ -66,7 +66,10 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'md' })
 };
 
 export const PurchaseStatusBadge: React.FC<{ status: PurchaseStatus }> = ({ status }) => {
-  const styles: Record<PurchaseStatus, { bg: string; text: string; border: string; icon: any }> = {
+  const styles: Record<
+    PurchaseStatus,
+    { bg: string; text: string; border: string; icon: React.ComponentType<{ size?: number; className?: string }> }
+  > = {
     Rascunho: {
       bg: 'bg-gray-100',
       text: 'text-gray-700',

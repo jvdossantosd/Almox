@@ -349,7 +349,7 @@ export const PurchasePage: React.FC = () => {
             <div className="flex items-center gap-2">
               <select
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as any)}
+                onChange={(e) => setStatusFilter(e.target.value as 'TODOS' | PurchaseStatus)}
                 className="py-2 px-3 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-500"
               >
                 <option value="TODOS">Todos os Status</option>
@@ -597,7 +597,7 @@ export const PurchasePage: React.FC = () => {
                     <span className="text-xs text-gray-500">Status:</span>
                     <select
                       value={status}
-                      onChange={(e) => setStatus(e.target.value as any)}
+                      onChange={(e) => setStatus(e.target.value as PurchaseStatus)}
                       className="text-xs font-bold rounded-lg border border-purple-200 py-1 px-2 bg-purple-50 text-purple-900 focus:outline-none"
                     >
                       <option value="Rascunho">Rascunho</option>
@@ -647,7 +647,7 @@ export const PurchasePage: React.FC = () => {
                   <label className="text-gray-500 font-medium block mb-1">Prioridade:</label>
                   <select
                     value={priority}
-                    onChange={(e) => setPriority(e.target.value as any)}
+                    onChange={(e) => setPriority(e.target.value as PurchasePriority)}
                     className="w-full bg-white border border-gray-300 rounded-lg p-1.5 font-semibold text-gray-800"
                   >
                     <option value="Baixa">Baixa</option>

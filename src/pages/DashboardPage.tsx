@@ -226,7 +226,7 @@ export const DashboardPage: React.FC = () => {
                     }
                   />
                   <Tooltip
-                    formatter={(value: any) =>
+                    formatter={(value: unknown) =>
                       typeof value === 'number'
                         ? chartMode === 'valor'
                           ? formatCurrency(value)

@@ -218,7 +218,7 @@ export const InventoryPage: React.FC = () => {
             code: row.code,
             name: row.name,
             category: row.category || 'Geral',
-            unit: (row.unit as any) || 'un',
+            unit: (row.unit as Material['unit']) || 'un',
             initialStock: row.initialStock || 0,
             minStock: row.minStock || 0,
             location: row.location || '',
@@ -380,7 +380,7 @@ export const InventoryPage: React.FC = () => {
             <select
               value={statusFilter}
               onChange={(e) => {
-                setStatusFilter(e.target.value as any);
+                setStatusFilter(e.target.value as 'TODOS' | StockStatus);
                 setCurrentPage(1);
               }}
               className="py-1.5 px-3 bg-gray-50/70 border border-gray-200 rounded-xl text-xs sm:text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-500"

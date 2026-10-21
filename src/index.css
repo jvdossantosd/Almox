@@ -7,6 +7,16 @@
     @apply bg-[#F5F5FA] text-[#1F2937] font-sans antialiased min-h-screen selection:bg-purple-200 selection:text-purple-900;
   }
 
+  /* Alinhamento numérico tabular global em tabelas para evitar saltos visuais */
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Foco visível acessível para navegação por teclado */
+  :focus-visible {
+    @apply outline-none ring-2 ring-purple-600 ring-offset-1;
+  }
+
   /* Scrollbars suaves */
   ::-webkit-scrollbar {
     width: 6px;
@@ -24,17 +34,27 @@
   }
 }
 
-/* Regras de Impressão A4 */
+/* Suporte para preferência do sistema por redução de movimento */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Regras de Impressão A4 Profissional */
 @media print {
   @page {
     size: A4 portrait;
-    margin: 12mm;
+    margin: 10mm 12mm;
   }
 
   body {
     background: white !important;
     color: black !important;
-    font-size: 11pt;
+    font-size: 10pt;
   }
 
   header, aside, nav, .print\:hidden, button, select, input[type="file"] {
@@ -64,7 +84,7 @@
 
   th, td {
     border: 1px solid #D1D5DB !important;
-    padding: 6px 8px !important;
+    padding: 5px 7px !important;
     color: black !important;
   }
 }

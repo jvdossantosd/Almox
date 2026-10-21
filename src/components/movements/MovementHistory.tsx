@@ -135,7 +135,7 @@ export const MovementHistory: React.FC = () => {
           <select
             value={typeFilter}
             onChange={(e) => {
-              setTypeFilter(e.target.value as any);
+              setTypeFilter(e.target.value as 'TODOS' | 'IN' | 'OUT' | 'ADJUST');
               setCurrentPage(1);
             }}
             className="py-1.5 px-2.5 bg-gray-50/70 border border-gray-200 rounded-xl text-xs sm:text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-500"

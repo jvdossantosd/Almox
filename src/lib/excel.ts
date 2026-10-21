@@ -159,11 +159,20 @@ export function parseMaterialsExcel(file: File): Promise<Partial<Material>[]> {
             name: String(row['Material'] || row['Nome'] || row['name'] || '').trim(),
             category: String(row['Categoria'] || row['category'] || 'Geral').trim(),
             unit,
-            minStock: parseLocaleNumber(row['Estoque Mínimo'] || row['Minimo'] || row['minStock'] as any, 0),
-            initialStock: parseLocaleNumber(row['Estoque Inicial'] || row['Saldo'] || row['initialStock'] as any, 0),
+            minStock: parseLocaleNumber(
+              (row['Estoque Mínimo'] ?? row['Minimo'] ?? row['minStock']) as string | number,
+              0
+            ),
+            initialStock: parseLocaleNumber(
+              (row['Estoque Inicial'] ?? row['Saldo'] ?? row['initialStock']) as string | number,
+              0
+            ),
             location: String(row['Localização'] || row['Localizacao'] || row['location'] || '').trim(),
             defaultSupplier: String(row['Fornecedor Padrão'] || row['Fornecedor'] || row['defaultSupplier'] || '').trim(),
-            unitCost: parseLocaleNumber(row['Custo Unit. (R$)'] || row['Custo Unit.'] || row['Custo'] || row['unitCost'] as any, 0),
+            unitCost: parseLocaleNumber(
+              (row['Custo Unit. (R$)'] ?? row['Custo Unit.'] ?? row['Custo'] ?? row['unitCost']) as string | number,
+              0
+            ),
             active: true,
           };
         });
