@@ -1,4 +1,4 @@
-import { Material, Movement, PurchaseRequest, Settings } from '../types';
+import { Material, Movement, PurchaseRequest, Settings, AuditEntry } from '../types';
 
 export const initialSettings: Settings = {
   systemName: 'EstoqueLite',
@@ -723,5 +723,35 @@ export const initialPurchases: PurchaseRequest[] = [
         notes: 'Urgente para fechar caixas de envio',
       },
     ],
+  },
+];
+
+export const initialAuditLogs: AuditEntry[] = [
+  {
+    id: 'aud-01',
+    timestamp: '2026-08-01T08:00:00.000Z',
+    action: 'CADASTRO',
+    entity: 'SISTEMA',
+    description: 'Inicialização da base de dados e parâmetros do sistema',
+    responsible: 'Administrador',
+    details: 'Carga inicial de 10 materiais e movimentações históricas',
+  },
+  {
+    id: 'aud-02',
+    timestamp: '2026-10-15T09:00:00.000Z',
+    action: 'ENTRADA',
+    entity: 'MOVIMENTACAO',
+    description: 'Entrada registrada via NF-10901',
+    responsible: 'Carlos Almoxarife',
+    details: 'Recebimento de lote de cabos e conectores',
+  },
+  {
+    id: 'aud-03',
+    timestamp: '2026-10-19T14:30:00.000Z',
+    action: 'STATUS_SC',
+    entity: 'SOLICITACAO',
+    description: 'Solicitação SC-0001 criada em Rascunho',
+    responsible: 'Carlos Almoxarife',
+    details: 'Urgente para reposição de baterias e cabos de rede',
   },
 ];

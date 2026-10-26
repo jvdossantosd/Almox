@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { MovementForm } from '../components/movements/MovementForm';
 import { KardexCard } from '../components/movements/KardexCard';
 import { MovementHistory } from '../components/movements/MovementHistory';
-import { PlusCircle, FileText, History } from 'lucide-react';
+import { BatchMovementForm } from '../components/movements/BatchMovementForm';
+import { PlusCircle, FileText, History, Layers } from 'lucide-react';
 
 export const MovementsPage: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'lancamento' | 'kardex' | 'historico'>('lancamento');
+  const [activeTab, setActiveTab] = useState<'lancamento' | 'lote' | 'kardex' | 'historico'>('lancamento');
 
   return (
     <div className="space-y-5 animate-in fade-in duration-150">
@@ -16,12 +17,12 @@ export const MovementsPage: React.FC = () => {
             Ficha de Movimentação de Materiais
           </h1>
           <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-            Lançamentos, ficha Kardex com assinatura A4 e histórico detalhado
+            Lançamentos individuais, grade em lote, ficha Kardex oficial e histórico
           </p>
         </div>
 
-        {/* 3 Abas em estilo pill moderno */}
-        <div className="flex items-center gap-1.5 p-1 bg-gray-100/90 rounded-2xl shrink-0 self-start sm:self-center print:hidden">
+        {/* 4 Abas em estilo pill moderno */}
+        <div className="flex items-center gap-1.5 p-1 bg-gray-100/90 rounded-2xl shrink-0 self-start sm:self-center print:hidden flex-wrap">
           <button
             onClick={() => setActiveTab('lancamento')}
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
@@ -35,6 +36,18 @@ export const MovementsPage: React.FC = () => {
           </button>
 
           <button
+            onClick={() => setActiveTab('lote')}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+              activeTab === 'lote'
+                ? 'bg-white text-sige-purple shadow-sm'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            <Layers size={16} />
+            <span>Lançar em Lote</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('kardex')}
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
               activeTab === 'kardex'
@@ -43,7 +56,7 @@ export const MovementsPage: React.FC = () => {
             }`}
           >
             <FileText size={16} />
-            <span>Ficha do Material (Kardex)</span>
+            <span>Ficha (Kardex)</span>
           </button>
 
           <button
@@ -63,6 +76,9 @@ export const MovementsPage: React.FC = () => {
       {/* Conteúdo da Aba Ativa */}
       {activeTab === 'lancamento' && (
         <MovementForm onSuccessTabChange={() => setActiveTab('historico')} />
+      )}
+      {activeTab === 'lote' && (
+        <BatchMovementForm onSuccessTabChange={() => setActiveTab('historico')} />
       )}
       {activeTab === 'kardex' && <KardexCard />}
       {activeTab === 'historico' && <MovementHistory />}

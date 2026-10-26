@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Modal } from '../common/Modal';
 import { useInventoryStore, useComputedMaterials } from '../../store/useInventoryStore';
 import { MovementType } from '../../types';
 import { allowsDecimals, roundPrecision } from '../../lib/calculations';
 import { parseLocaleNumber } from '../../lib/formatters';
-import { ArrowDownLeft, ArrowUpRight, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, AlertCircle, CheckCircle2, Barcode } from 'lucide-react';
 
 interface QuickMovementModalProps {
   isOpen: boolean;
@@ -31,8 +31,12 @@ export const QuickMovementModal: React.FC<QuickMovementModalProps> = ({
   const [counterparty, setCounterparty] = useState<string>('');
   const [responsible, setResponsible] = useState<string>('Carlos Almoxarife');
   const [notes, setNotes] = useState<string>('');
+  const [barcodeScan, setBarcodeScan] = useState<string>('');
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const barcodeInputRef = useRef<HTMLInputElement>(null);
+  const quantityInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setType(defaultType);
@@ -52,9 +56,38 @@ export const QuickMovementModal: React.FC<QuickMovementModalProps> = ({
       setQuantity('');
       setDocument('');
       setNotes('');
+      setBarcodeScan('');
       setIsSubmitting(false);
+
+      setTimeout(() => {
+        if (initialMaterialId) {
+          quantityInputRef.current?.focus();
+        } else {
+          barcodeInputRef.current?.focus();
+        }
+      }, 100);
     }
-  }, [isOpen]);
+  }, [isOpen, initialMaterialId]);
+
+  const processBarcode = (codeVal: string) => {
+    const trimmed = codeVal.trim().toLowerCase();
+    if (!trimmed) return;
+    const match = materials.find(
+      (m) =>
+        m.active &&
+        (m.code.toLowerCase() === trimmed ||
+          m.id.toLowerCase() === trimmed ||
+          m.name.toLowerCase() === trimmed)
+    );
+    if (match) {
+      setMaterialId(match.id);
+      setBarcodeScan('');
+      setErrorMsg('');
+      quantityInputRef.current?.focus();
+    } else {
+      setErrorMsg(`Código "${codeVal}" não encontrado no catálogo.`);
+    }
+  };
 
   const selectedComputed = computedList.find((c) => c.material.id === materialId);
   const selectedMaterial = selectedComputed?.material;
@@ -164,6 +197,25 @@ export const QuickMovementModal: React.FC<QuickMovementModalProps> = ({
           </div>
         )}
 
+        {/* Entrada com Leitor de Código de Barras */}
+        <div className="bg-purple-50/70 p-2.5 rounded-xl border border-purple-200/80 flex items-center gap-2">
+          <Barcode size={18} className="text-purple-700 shrink-0" />
+          <input
+            ref={barcodeInputRef}
+            type="text"
+            value={barcodeScan}
+            onChange={(e) => setBarcodeScan(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                processBarcode(barcodeScan);
+              }
+            }}
+            placeholder="Leitor de código de barras (bipar código ou teclar Enter)..."
+            className="w-full text-xs font-mono bg-white px-2.5 py-1.5 rounded-lg border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-600"
+          />
+        </div>
+
         {/* Seleção do Material */}
         <div>
           <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
@@ -192,6 +244,7 @@ export const QuickMovementModal: React.FC<QuickMovementModalProps> = ({
               Quantidade ({selectedMaterial?.unit || 'un'}) *
             </label>
             <input
+              ref={quantityInputRef}
               type="text"
               inputMode="decimal"
               value={quantity}

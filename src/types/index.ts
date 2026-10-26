@@ -86,3 +86,14 @@ export interface MaterialStockComputed {
   totalValue: number;
   lastMovementDate?: string;
 }
+
+export interface AuditEntry {
+  id: string;
+  timestamp: string; // ISO date-time
+  action: 'CADASTRO' | 'EDICAO' | 'EXCLUSAO' | 'ENTRADA' | 'SAIDA' | 'AJUSTE' | 'STATUS_SC' | 'IMPORTACAO' | 'BACKUP';
+  entity: 'MATERIAL' | 'MOVIMENTACAO' | 'SOLICITACAO' | 'SISTEMA';
+  entityId?: string;
+  description: string;
+  responsible: string;
+  details?: string;
+}

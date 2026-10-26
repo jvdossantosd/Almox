@@ -18,6 +18,9 @@ const PurchasePage = lazy(() =>
 const ReplenishmentPage = lazy(() =>
   import('./pages/ReplenishmentPage').then((m) => ({ default: m.ReplenishmentPage }))
 );
+const ReportsPage = lazy(() =>
+  import('./pages/ReportsPage').then((m) => ({ default: m.ReportsPage }))
+);
 const SettingsPage = lazy(() =>
   import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
 );
@@ -74,6 +77,14 @@ export const App: React.FC = () => {
               element={
                 <Suspense fallback={<PageLoadingFallback />}>
                   <ReplenishmentPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="relatorios"
+              element={
+                <Suspense fallback={<PageLoadingFallback />}>
+                  <ReportsPage />
                 </Suspense>
               }
             />

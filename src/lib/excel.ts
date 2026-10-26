@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
-import { MaterialStockComputed, PurchaseRequest, Material, UnitType } from '../types';
-import { parseLocaleNumber } from './formatters';
+import { MaterialStockComputed, PurchaseRequest, Material, UnitType, Movement } from '../types';
+import { AbcItem, StaleMaterialItem } from './calculations';
+import { parseLocaleNumber, formatDate } from './formatters';
 
 const VALID_UNITS: Set<string> = new Set(['un', 'kg', 'm', 'L', 'cx', 'pç']);
 
@@ -185,4 +186,126 @@ export function parseMaterialsExcel(file: File): Promise<Partial<Material>[]> {
     reader.onerror = (err) => reject(err);
     reader.readAsArrayBuffer(file);
   });
+}
+
+/**
+ * Exporta a Curva ABC para planilha Excel (.xlsx)
+ */
+export function exportAbcToExcel(abcList: AbcItem[], fileName = 'relatorio_curva_abc.xlsx') {
+  const data = abcList.map((item) => ({
+    'Classe': item.abcClass,
+    'Código': item.material.code,
+    'Material': item.material.name,
+    'Categoria': item.material.category,
+    'Saldo Atual': item.currentStock,
+    'Unidade': item.material.unit,
+    'Custo Unit. (R$)': item.material.unitCost,
+    'Valor Total (R$)': item.totalValue,
+    '% do Total': `${item.itemPercentage}%`,
+    '% Acumulada': `${item.cumulativePercentage}%`,
+  }));
+
+  const worksheet = XLSX.utils.json_to_sheet(data);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Curva ABC');
+
+  worksheet['!cols'] = [
+    { wch: 8 },  // Classe
+    { wch: 12 }, // Código
+    { wch: 32 }, // Material
+    { wch: 18 }, // Categoria
+    { wch: 12 }, // Saldo
+    { wch: 8 },  // Unidade
+    { wch: 14 }, // Custo
+    { wch: 16 }, // Valor Total
+    { wch: 12 }, // % Total
+    { wch: 14 }, // % Acumulado
+  ];
+
+  XLSX.writeFile(workbook, fileName);
+}
+
+/**
+ * Exporta relatório de itens parados sem saída para planilha Excel (.xlsx)
+ */
+export function exportStaleToExcel(
+  staleList: StaleMaterialItem[],
+  daysThreshold: number,
+  fileName?: string
+) {
+  const data = staleList.map((item) => ({
+    'Código': item.material.code,
+    'Material': item.material.name,
+    'Categoria': item.material.category,
+    'Saldo Parado': item.currentStock,
+    'Unidade': item.material.unit,
+    'Custo Unit. (R$)': item.material.unitCost,
+    'Capital Imobilizado (R$)': item.immobilizedValue,
+    'Última Saída': item.lastExitDate ? formatDate(item.lastExitDate) : 'Nunca teve saída',
+    'Dias Parado': item.daysWithoutExit >= 999 ? 'Sem saída registrada' : item.daysWithoutExit,
+  }));
+
+  const worksheet = XLSX.utils.json_to_sheet(data);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Itens Parados');
+
+  worksheet['!cols'] = [
+    { wch: 12 },
+    { wch: 32 },
+    { wch: 18 },
+    { wch: 12 },
+    { wch: 8 },
+    { wch: 14 },
+    { wch: 22 },
+    { wch: 16 },
+    { wch: 18 },
+  ];
+
+  XLSX.writeFile(workbook, fileName || `itens_parados_${daysThreshold}dias.xlsx`);
+}
+
+/**
+ * Exporta movimentações filtradas por período para planilha Excel (.xlsx)
+ */
+export function exportPeriodMovementsToExcel(
+  movements: Movement[],
+  materialsMap: Map<string, Material>,
+  fileName = 'movimentacoes_periodo.xlsx'
+) {
+  const data = movements.map((mov) => {
+    const mat = materialsMap.get(mov.materialId);
+    return {
+      'Data': formatDate(mov.date),
+      'Tipo': mov.type === 'IN' ? 'Entrada' : 'Saída',
+      'Ajuste Balanço': mov.isAdjustment ? 'Sim' : 'Não',
+      'Documento': mov.document,
+      'Código Material': mat?.code || '-',
+      'Material': mat?.name || 'Não identificado',
+      'Quantidade': mov.quantity,
+      'Unidade': mat?.unit || '-',
+      'Contraparte': mov.counterparty,
+      'Responsável': mov.responsible,
+      'Observações': mov.notes || '',
+    };
+  });
+
+  const worksheet = XLSX.utils.json_to_sheet(data);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Movimentações');
+
+  worksheet['!cols'] = [
+    { wch: 12 },
+    { wch: 10 },
+    { wch: 14 },
+    { wch: 16 },
+    { wch: 14 },
+    { wch: 30 },
+    { wch: 12 },
+    { wch: 8 },
+    { wch: 22 },
+    { wch: 18 },
+    { wch: 30 },
+  ];
+
+  XLSX.writeFile(workbook, fileName);
 }

@@ -310,3 +310,263 @@ export function computeMaterialStock(
   const results = computeAllMaterialsStock([material], allMovements, replenishFactor, periodFilter);
   return results[0];
 }
+
+export interface ConsumptionMetrics {
+  totalOut30: number;
+  avgDaily30: number;
+  totalOut60: number;
+  avgDaily60: number;
+  totalOut90: number;
+  avgDaily90: number;
+  dailyConsumption: number;
+  daysOfCoverage: number;
+  urgencyScore: number;
+}
+
+/**
+ * Calcula métricas de consumo real dos últimos 30, 60 e 90 dias,
+ * dias de cobertura de estoque e pontuação de urgência.
+ * Ignora movimentações de ajuste de inventário e considera apenas saídas de consumo.
+ */
+export function calculateConsumptionMetrics(
+  materialId: string,
+  movements: Movement[],
+  currentStock: number,
+  referenceDate: Date = new Date()
+): ConsumptionMetrics {
+  const refTime = referenceDate.getTime();
+  const ms30 = 30 * 24 * 60 * 60 * 1000;
+  const ms60 = 60 * 24 * 60 * 60 * 1000;
+  const ms90 = 90 * 24 * 60 * 60 * 1000;
+
+  let totalOut30 = 0;
+  let totalOut60 = 0;
+  let totalOut90 = 0;
+
+  for (let i = 0; i < movements.length; i++) {
+    const mov = movements[i];
+    if (mov.materialId !== materialId) continue;
+    if (mov.type !== 'OUT' || mov.isAdjustment) continue;
+
+    const movTime = new Date(mov.date).getTime();
+    const diff = refTime - movTime;
+
+    if (diff >= 0 && diff <= ms90) {
+      totalOut90 += mov.quantity;
+      if (diff <= ms60) {
+        totalOut60 += mov.quantity;
+        if (diff <= ms30) {
+          totalOut30 += mov.quantity;
+        }
+      }
+    }
+  }
+
+  totalOut30 = roundPrecision(totalOut30);
+  totalOut60 = roundPrecision(totalOut60);
+  totalOut90 = roundPrecision(totalOut90);
+
+  const avgDaily30 = roundPrecision(totalOut30 / 30);
+  const avgDaily60 = roundPrecision(totalOut60 / 60);
+  const avgDaily90 = roundPrecision(totalOut90 / 90);
+
+  const dailyConsumption = avgDaily30 > 0 ? avgDaily30 : (avgDaily60 > 0 ? avgDaily60 : avgDaily90);
+
+  const roundedStock = roundPrecision(currentStock);
+  let daysOfCoverage: number;
+  if (roundedStock <= 0) {
+    daysOfCoverage = 0;
+  } else if (dailyConsumption <= 0) {
+    daysOfCoverage = Infinity;
+  } else {
+    daysOfCoverage = roundPrecision(roundedStock / dailyConsumption, 1);
+  }
+
+  let urgencyScore = 0;
+  if (roundedStock <= 0) {
+    urgencyScore = 1000 + Math.abs(roundedStock);
+  } else if (daysOfCoverage === Infinity) {
+    urgencyScore = 0;
+  } else if (daysOfCoverage <= 7) {
+    urgencyScore = 500 + (7 - daysOfCoverage) * 50;
+  } else if (daysOfCoverage <= 15) {
+    urgencyScore = 200 + (15 - daysOfCoverage) * 10;
+  } else if (daysOfCoverage <= 30) {
+    urgencyScore = 100 + (30 - daysOfCoverage) * 2;
+  } else {
+    urgencyScore = Math.max(0, 50 - daysOfCoverage);
+  }
+
+  return {
+    totalOut30,
+    avgDaily30,
+    totalOut60,
+    avgDaily60,
+    totalOut90,
+    avgDaily90,
+    dailyConsumption,
+    daysOfCoverage,
+    urgencyScore: roundPrecision(urgencyScore, 1),
+  };
+}
+
+/**
+ * Calcula a sugestão de compra inteligente baseada no consumo médio diário e na cobertura desejada em dias
+ */
+export function calculateSuggestedPurchaseByConsumption(
+  currentStock: number,
+  minStock: number,
+  dailyConsumption: number,
+  targetCoverageDays: number = 30,
+  unit?: UnitType
+): number {
+  const roundedStock = roundPrecision(currentStock);
+  const targetStock = Math.max(minStock, dailyConsumption * targetCoverageDays);
+  const needed = targetStock - roundedStock;
+  if (needed <= 0) return 0;
+
+  const isIntUnit = unit ? ['un', 'cx', 'pç'].includes(unit) : true;
+  return isIntUnit ? Math.ceil(needed) : roundPrecision(needed, 2);
+}
+
+/**
+ * Agrupa itens de compra pelo fornecedor padrão do material
+ */
+export function groupItemsBySupplier<T extends { materialId: string; quantity: number }>(
+  materials: Material[],
+  itemsToOrder: T[]
+): Map<string, T[]> {
+  const mapMat = new Map(materials.map((m) => [m.id, m]));
+  const groups = new Map<string, T[]>();
+
+  for (const item of itemsToOrder) {
+    const mat = mapMat.get(item.materialId);
+    const supplier = (mat?.defaultSupplier && mat.defaultSupplier.trim()) || 'Fornecedor Não Definido';
+    const list = groups.get(supplier) || [];
+    list.push(item);
+    groups.set(supplier, list);
+  }
+
+  return groups;
+}
+
+export interface AbcItem extends MaterialStockComputed {
+  abcClass: 'A' | 'B' | 'C';
+  cumulativePercentage: number;
+  itemPercentage: number;
+}
+
+/**
+ * Classificação da Curva ABC baseada no valor financeiro em estoque
+ * Classe A: até 80% do valor acumulado
+ * Classe B: 80% a 95% do valor acumulado
+ * Classe C: 95% a 100% do valor acumulado
+ */
+export function calculateAbcCurve(
+  computedMaterials: MaterialStockComputed[]
+): AbcItem[] {
+  const sorted = [...computedMaterials].sort((a, b) => b.totalValue - a.totalValue);
+  const grandTotal = sorted.reduce((sum, item) => sum + Math.max(0, item.totalValue), 0);
+
+  if (grandTotal <= 0) {
+    return sorted.map((item) => ({
+      ...item,
+      abcClass: 'C',
+      cumulativePercentage: 100,
+      itemPercentage: 0,
+    }));
+  }
+
+  let runningSum = 0;
+  return sorted.map((item) => {
+    const val = Math.max(0, item.totalValue);
+    const prevPercentage = (runningSum / grandTotal) * 100;
+    runningSum += val;
+    const itemPercentage = roundPrecision((val / grandTotal) * 100, 2);
+    const cumulativePercentage = roundPrecision((runningSum / grandTotal) * 100, 2);
+
+    let abcClass: 'A' | 'B' | 'C' = 'C';
+    if (cumulativePercentage <= 80 || (prevPercentage === 0 && val > 0)) {
+      abcClass = 'A';
+    } else if (cumulativePercentage <= 95 || prevPercentage < 80) {
+      abcClass = 'B';
+    } else {
+      abcClass = 'C';
+    }
+
+    return {
+      ...item,
+      abcClass,
+      cumulativePercentage,
+      itemPercentage,
+    };
+  });
+}
+
+export interface StaleMaterialItem {
+  material: Material;
+  currentStock: number;
+  daysWithoutExit: number;
+  immobilizedValue: number;
+  lastExitDate?: string;
+}
+
+/**
+ * Localiza itens sem saída (consumo) há mais de X dias e calcula capital imobilizado
+ */
+export function findStaleMaterials(
+  materials: Material[],
+  movements: Movement[],
+  daysThreshold: number = 60,
+  referenceDate: Date = new Date()
+): StaleMaterialItem[] {
+  const refTime = referenceDate.getTime();
+  const msDay = 24 * 60 * 60 * 1000;
+
+  const lastExitMap = new Map<string, { date: string; time: number }>();
+  for (let i = 0; i < movements.length; i++) {
+    const mov = movements[i];
+    if (mov.type !== 'OUT' || mov.isAdjustment) continue;
+
+    const t = new Date(mov.date).getTime();
+    const existing = lastExitMap.get(mov.materialId);
+    if (!existing || t > existing.time) {
+      lastExitMap.set(mov.materialId, { date: mov.date, time: t });
+    }
+  }
+
+  const computedList = computeAllMaterialsStock(
+    materials.filter((m) => m.active),
+    movements,
+    2
+  );
+
+  const staleList: StaleMaterialItem[] = [];
+
+  for (let i = 0; i < computedList.length; i++) {
+    const comp = computedList[i];
+    if (comp.currentStock <= 0) continue;
+
+    const exitInfo = lastExitMap.get(comp.material.id);
+    let daysWithoutExit = 999;
+    let lastExitDate: string | undefined;
+
+    if (exitInfo) {
+      lastExitDate = exitInfo.date;
+      daysWithoutExit = Math.floor((refTime - exitInfo.time) / msDay);
+    }
+
+    if (daysWithoutExit >= daysThreshold) {
+      staleList.push({
+        material: comp.material,
+        currentStock: comp.currentStock,
+        daysWithoutExit,
+        immobilizedValue: comp.totalValue,
+        lastExitDate,
+      });
+    }
+  }
+
+  return staleList.sort((a, b) => b.immobilizedValue - a.immobilizedValue);
+}
+

@@ -8,9 +8,14 @@ import {
   computeAllMaterialsStock,
   canDeleteMovement,
   roundPrecision,
+  calculateConsumptionMetrics,
+  calculateSuggestedPurchaseByConsumption,
+  groupItemsBySupplier,
+  calculateAbcCurve,
+  findStaleMaterials,
 } from './calculations';
-import { parseLocaleNumber, formatDate, formatDateTime, toInputDateFormat } from './formatters';
-import { Material, Movement } from '../types';
+import { parseLocaleNumber, formatDate, formatDateTime, toInputDateFormat, formatPurchaseSummaryForCopy } from './formatters';
+import { Material, Movement, PurchaseRequest } from '../types';
 
 describe('Regras de Negócio e Cálculos de Estoque', () => {
   it('calcula o saldo atual corretamente com base em initialStock, entradas e saídas', () => {
@@ -302,6 +307,320 @@ describe('Regras de Negócio e Cálculos de Estoque', () => {
 
       expect(computed.length).toBe(2000);
       expect(duration).toBeLessThan(1000); // 20.000 movimentações e 2.000 materiais em menos de 1s
+    });
+  });
+
+  describe('Evolução: Reposição Inteligente e Análise de Consumo', () => {
+    const refDate = new Date('2026-10-20T12:00:00Z');
+
+    it('calcula o consumo médio dos últimos 30, 60 e 90 dias ignorando ajustes de inventário e entradas', () => {
+      const movements: Movement[] = [
+        // 10 dias atrás: saída de 30 un
+        {
+          id: 'm1',
+          date: '2026-10-10T10:00:00Z',
+          type: 'OUT',
+          isAdjustment: false,
+          materialId: 'mat-1',
+          quantity: 30,
+          document: 'REQ-1',
+          counterparty: 'Prod',
+          responsible: 'João',
+        },
+        // 45 dias atrás: saída de 60 un
+        {
+          id: 'm2',
+          date: '2026-09-05T10:00:00Z',
+          type: 'OUT',
+          isAdjustment: false,
+          materialId: 'mat-1',
+          quantity: 60,
+          document: 'REQ-2',
+          counterparty: 'Prod',
+          responsible: 'João',
+        },
+        // 75 dias atrás: saída de 90 un
+        {
+          id: 'm3',
+          date: '2026-08-06T10:00:00Z',
+          type: 'OUT',
+          isAdjustment: false,
+          materialId: 'mat-1',
+          quantity: 90,
+          document: 'REQ-3',
+          counterparty: 'Prod',
+          responsible: 'João',
+        },
+        // Ajuste de inventário (deve ser ignorado no cálculo de consumo regular)
+        {
+          id: 'm4',
+          date: '2026-10-15T10:00:00Z',
+          type: 'OUT',
+          isAdjustment: true,
+          materialId: 'mat-1',
+          quantity: 5,
+          document: 'BALANCO',
+          counterparty: 'Ajuste',
+          responsible: 'Admin',
+        },
+        // Entrada (não é consumo)
+        {
+          id: 'm5',
+          date: '2026-10-12T10:00:00Z',
+          type: 'IN',
+          isAdjustment: false,
+          materialId: 'mat-1',
+          quantity: 100,
+          document: 'NF-1',
+          counterparty: 'Forn',
+          responsible: 'Admin',
+        },
+      ];
+
+      const metrics = calculateConsumptionMetrics('mat-1', movements, 15, refDate);
+
+      // Últimos 30 dias: apenas m1 (30 un) -> média diária = 30 / 30 = 1.0 un/dia
+      expect(metrics.totalOut30).toBe(30);
+      expect(metrics.avgDaily30).toBe(1);
+
+      // Últimos 60 dias: m1 (30) + m2 (60) = 90 un -> média diária = 90 / 60 = 1.5 un/dia
+      expect(metrics.totalOut60).toBe(90);
+      expect(metrics.avgDaily60).toBe(1.5);
+
+      // Últimos 90 dias: m1 (30) + m2 (60) + m3 (90) = 180 un -> média diária = 180 / 90 = 2.0 un/dia
+      expect(metrics.totalOut90).toBe(180);
+      expect(metrics.avgDaily90).toBe(2);
+
+      // Dias de cobertura com saldo 15 e consumo médio 30d (1.0 un/dia) = 15 dias
+      expect(metrics.daysOfCoverage).toBe(15);
+    });
+
+    it('calcula dias de cobertura como 0 quando saldo é <= 0 e Infinity quando consumo é zero e há saldo', () => {
+      const zeroStockMetrics = calculateConsumptionMetrics('mat-2', [], 0, refDate);
+      expect(zeroStockMetrics.daysOfCoverage).toBe(0);
+
+      const noConsumptionMetrics = calculateConsumptionMetrics('mat-3', [], 50, refDate);
+      expect(noConsumptionMetrics.daysOfCoverage).toBe(Infinity);
+    });
+
+    it('calcula sugestão de compra baseada em dias de cobertura alvo (ex: 30 dias)', () => {
+      // Saldo = 10, Consumo diário = 2 un/dia, Cobertura alvo = 30 dias -> Necessidade = 60, Compra sugerida = 60 - 10 = 50 un
+      const suggestion = calculateSuggestedPurchaseByConsumption(10, 15, 2, 30, 'un');
+      expect(suggestion).toBe(50);
+
+      // Saldo = 80, Consumo diário = 2 un/dia -> Necessidade = 60, Saldo já cobre -> Compra sugerida = 0
+      const noBuy = calculateSuggestedPurchaseByConsumption(80, 15, 2, 30, 'un');
+      expect(noBuy).toBe(0);
+    });
+  });
+
+  describe('Evolução: Solicitação de Compra por Fornecedor e Copiar Resumo', () => {
+    it('agrupa materiais por fornecedor padrão corretamente', () => {
+      const mats: Material[] = [
+        {
+          id: 'm1',
+          code: 'MAT-01',
+          name: 'Bobina Papel',
+          category: 'Embalagem',
+          unit: 'un',
+          initialStock: 10,
+          minStock: 20,
+          location: 'A1',
+          defaultSupplier: 'Distribuidora Alfa',
+          unitCost: 50,
+          active: true,
+        },
+        {
+          id: 'm2',
+          code: 'MAT-02',
+          name: 'Fita Adesiva',
+          category: 'Embalagem',
+          unit: 'un',
+          initialStock: 5,
+          minStock: 15,
+          location: 'A2',
+          defaultSupplier: 'Distribuidora Alfa',
+          unitCost: 10,
+          active: true,
+        },
+        {
+          id: 'm3',
+          code: 'MAT-03',
+          name: 'Graxa Mecânica',
+          category: 'Manutenção',
+          unit: 'kg',
+          initialStock: 2,
+          minStock: 5,
+          location: 'B1',
+          defaultSupplier: 'Lubrificantes Sul',
+          unitCost: 35,
+          active: true,
+        },
+      ];
+
+      const itemsToOrder = [
+        { materialId: 'm1', quantity: 20 },
+        { materialId: 'm2', quantity: 15 },
+        { materialId: 'm3', quantity: 5 },
+      ];
+
+      const grouped = groupItemsBySupplier(mats, itemsToOrder);
+
+      expect(grouped.size).toBe(2);
+      expect(grouped.get('Distribuidora Alfa')?.length).toBe(2);
+      expect(grouped.get('Lubrificantes Sul')?.length).toBe(1);
+    });
+
+    it('formata o resumo da solicitação para WhatsApp/E-mail com formatação e valores corretos', () => {
+      const matMap = new Map<string, Material>([
+        [
+          'm1',
+          {
+            id: 'm1',
+            code: 'MAT-01',
+            name: 'Bobina Papel',
+            category: 'Geral',
+            unit: 'un',
+            initialStock: 0,
+            minStock: 10,
+            location: '',
+            defaultSupplier: 'Alfa',
+            unitCost: 50,
+            active: true,
+          },
+        ],
+      ]);
+
+      const purchase: PurchaseRequest = {
+        id: 'pur-1',
+        number: 'SC-0001',
+        date: '2026-10-21',
+        requester: 'Carlos Almoxarife',
+        department: 'Almoxarifado',
+        priority: 'Normal',
+        desiredDate: '2026-10-28',
+        suggestedSupplier: 'Distribuidora Alfa',
+        justification: 'Reposição de itens críticos',
+        status: 'Rascunho',
+        items: [
+          {
+            materialId: 'm1',
+            quantity: 10,
+            estimatedUnitCost: 50,
+          },
+        ],
+      };
+
+      const summary = formatPurchaseSummaryForCopy(purchase, matMap, 'Minha Empresa');
+
+      expect(summary).toContain('*📋 SOLICITAÇÃO DE COMPRA: SC-0001*');
+      expect(summary).toContain('*Empresa:* Minha Empresa');
+      expect(summary).toContain('*Fornecedor Sugerido:* Distribuidora Alfa');
+      expect(summary).toContain('1. [MAT-01] Bobina Papel - 10 un');
+      expect(summary).toContain('*Valor Estimado:* R$ 500,00');
+    });
+  });
+
+  describe('Evolução: Relatórios - Curva ABC e Itens Parados', () => {
+    it('classifica materiais na Curva ABC com base no valor acumulado (80% A, 15% B, 5% C)', () => {
+      const computedList = [
+        // 70% do valor total
+        {
+          material: { id: 'm1', code: 'C1', name: 'Item Valioso 1', category: 'A', unit: 'un' as const, initialStock: 0, minStock: 0, location: '', defaultSupplier: '', unitCost: 700, active: true },
+          totalIn: 1,
+          totalOut: 0,
+          currentStock: 1,
+          status: 'OK' as const,
+          ratio: 1,
+          needsReplenishment: false,
+          suggestedPurchaseQty: 0,
+          totalValue: 700,
+        },
+        // 15% do valor total
+        {
+          material: { id: 'm2', code: 'C2', name: 'Item Médio 2', category: 'B', unit: 'un' as const, initialStock: 0, minStock: 0, location: '', defaultSupplier: '', unitCost: 150, active: true },
+          totalIn: 1,
+          totalOut: 0,
+          currentStock: 1,
+          status: 'OK' as const,
+          ratio: 1,
+          needsReplenishment: false,
+          suggestedPurchaseQty: 0,
+          totalValue: 150,
+        },
+        // 10% do valor total
+        {
+          material: { id: 'm3', code: 'C3', name: 'Item Médio 3', category: 'B', unit: 'un' as const, initialStock: 0, minStock: 0, location: '', defaultSupplier: '', unitCost: 100, active: true },
+          totalIn: 1,
+          totalOut: 0,
+          currentStock: 1,
+          status: 'OK' as const,
+          ratio: 1,
+          needsReplenishment: false,
+          suggestedPurchaseQty: 0,
+          totalValue: 100,
+        },
+        // 5% do valor total
+        {
+          material: { id: 'm4', code: 'C4', name: 'Item Baixo 4', category: 'C', unit: 'un' as const, initialStock: 0, minStock: 0, location: '', defaultSupplier: '', unitCost: 50, active: true },
+          totalIn: 1,
+          totalOut: 0,
+          currentStock: 1,
+          status: 'OK' as const,
+          ratio: 1,
+          needsReplenishment: false,
+          suggestedPurchaseQty: 0,
+          totalValue: 50,
+        },
+      ];
+
+      const abcResult = calculateAbcCurve(computedList);
+
+      // Total = 1000
+      // m1 (700) -> 70% -> Classe A
+      expect(abcResult[0].material.id).toBe('m1');
+      expect(abcResult[0].abcClass).toBe('A');
+
+      // m2 (150) -> acum 85% -> Classe B
+      expect(abcResult[1].material.id).toBe('m2');
+      expect(abcResult[1].abcClass).toBe('B');
+
+      // m3 (100) -> acum 95% -> Classe B
+      expect(abcResult[2].material.id).toBe('m3');
+      expect(abcResult[2].abcClass).toBe('B');
+
+      // m4 (50) -> acum 100% -> Classe C
+      expect(abcResult[3].material.id).toBe('m4');
+      expect(abcResult[3].abcClass).toBe('C');
+    });
+
+    it('identifica itens parados sem saída há mais de X dias e calcula capital imobilizado', () => {
+      const refDate = new Date('2026-10-20T12:00:00Z');
+      const mats: Material[] = [
+        { id: 'm1', code: 'P1', name: 'Parado há 90 dias', category: 'Geral', unit: 'un', initialStock: 10, minStock: 5, location: '', defaultSupplier: '', unitCost: 20, active: true },
+        { id: 'm2', code: 'P2', name: 'Movimentado recentemente', category: 'Geral', unit: 'un', initialStock: 20, minStock: 5, location: '', defaultSupplier: '', unitCost: 10, active: true },
+        { id: 'm3', code: 'P3', name: 'Nunca teve saída mas tem estoque', category: 'Geral', unit: 'un', initialStock: 5, minStock: 2, location: '', defaultSupplier: '', unitCost: 100, active: true },
+      ];
+
+      const movements: Movement[] = [
+        // m1 teve saída 90 dias atrás (2026-07-22)
+        { id: 'mov-1', date: '2026-07-22T10:00:00Z', type: 'OUT', isAdjustment: false, materialId: 'm1', quantity: 1, document: 'R1', counterparty: 'Prod', responsible: 'J' },
+        // m2 teve saída 5 dias atrás (2026-10-15)
+        { id: 'mov-2', date: '2026-10-15T10:00:00Z', type: 'OUT', isAdjustment: false, materialId: 'm2', quantity: 2, document: 'R2', counterparty: 'Prod', responsible: 'J' },
+      ];
+
+      // Corte de 60 dias sem saída
+      const staleItems = findStaleMaterials(mats, movements, 60, refDate);
+
+      // Deve incluir m1 (90 dias) e m3 (sem saída com estoque)
+      expect(staleItems.length).toBe(2);
+      expect(staleItems.some((s) => s.material.id === 'm1')).toBe(true);
+      expect(staleItems.some((s) => s.material.id === 'm3')).toBe(true);
+      expect(staleItems.some((s) => s.material.id === 'm2')).toBe(false);
+
+      const item1 = staleItems.find((s) => s.material.id === 'm1');
+      expect(item1?.daysWithoutExit).toBe(90);
+      expect(item1?.immobilizedValue).toBe(180); // (10 - 1) * 20 = 180
     });
   });
 });

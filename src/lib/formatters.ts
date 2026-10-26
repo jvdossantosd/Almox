@@ -1,5 +1,6 @@
 import { format, parseISO, isValid } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { PurchaseRequest, Material } from '../types';
 
 const currencyFormatter = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
@@ -49,7 +50,7 @@ export function parseLocaleNumber(
  */
 export function formatCurrency(value: number): string {
   if (isNaN(value)) return 'R$ 0,00';
-  return currencyFormatter.format(value);
+  return currencyFormatter.format(value).replace(/\u00A0/g, ' ');
 }
 
 /**
@@ -156,4 +157,55 @@ export function toInputDateFormat(dateInput?: string | Date): string {
 
   const fallback = new Date();
   return `${fallback.getFullYear()}-${String(fallback.getMonth() + 1).padStart(2, '0')}-${String(fallback.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * Gera um texto estruturado, profissional e limpo pronto para copiar e enviar por WhatsApp ou E-mail
+ */
+export function formatPurchaseSummaryForCopy(
+  purchase: PurchaseRequest,
+  materialsMap: Map<string, Material>,
+  companyName: string = 'EstoqueLite'
+): string {
+  const lines: string[] = [];
+  lines.push(`*📋 SOLICITAÇÃO DE COMPRA: ${purchase.number}*`);
+  lines.push(`*Empresa:* ${companyName}`);
+  lines.push(`*Data:* ${formatDate(purchase.date)}`);
+  lines.push(`*Prioridade:* ${purchase.priority}`);
+  lines.push(`*Necessidade p/:* ${formatDate(purchase.desiredDate)}`);
+  if (purchase.suggestedSupplier) {
+    lines.push(`*Fornecedor Sugerido:* ${purchase.suggestedSupplier}`);
+  }
+  lines.push(`*Solicitante:* ${purchase.requester} (${purchase.department})`);
+  if (purchase.justification) {
+    lines.push(`*Justificativa:* ${purchase.justification}`);
+  }
+
+  lines.push('');
+  lines.push('*📦 ITENS SOLICITADOS:*');
+
+  let totalEst = 0;
+  purchase.items.forEach((item, index) => {
+    const mat = materialsMap.get(item.materialId);
+    const name = mat ? mat.name : 'Material não encontrado';
+    const code = mat ? `[${mat.code}] ` : '';
+    const unit = mat ? mat.unit : 'un';
+    const subtotal = item.quantity * (item.estimatedUnitCost || 0);
+    totalEst += subtotal;
+
+    lines.push(
+      `${index + 1}. ${code}${name} - ${formatNumber(item.quantity)} ${unit}${
+        item.estimatedUnitCost > 0
+          ? ` (Est.: ${formatCurrency(item.estimatedUnitCost)}/${unit} = ${formatCurrency(subtotal)})`
+          : ''
+      }`
+    );
+  });
+
+  lines.push('');
+  lines.push(
+    `*Total de Itens:* ${purchase.items.length} | *Valor Estimado:* ${formatCurrency(totalEst)}`
+  );
+
+  return lines.join('\n');
 }

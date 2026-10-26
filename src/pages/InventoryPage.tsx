@@ -8,6 +8,7 @@ import { StatusBadge } from '../components/common/StatusBadge';
 import { MaterialFormModal } from '../components/inventory/MaterialFormModal';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { ImportPreviewModal, MaterialImportRow } from '../components/common/ImportPreviewModal';
+import { PhysicalInventoryView } from '../components/inventory/PhysicalInventoryView';
 import { useLayoutContext } from '../components/layout/Layout';
 import { exportStockToExcel, parseMaterialsExcel } from '../lib/excel';
 import { formatNumber, formatCurrency, parseLocaleNumber } from '../lib/formatters';
@@ -27,6 +28,8 @@ import {
   Calendar,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
+  TableProperties,
 } from 'lucide-react';
 
 type SortField = 'code' | 'name' | 'category' | 'currentStock' | 'minStock' | 'status';
@@ -42,6 +45,7 @@ export const InventoryPage: React.FC = () => {
 
   // Filtros
   const [searchTerm, setSearchTerm] = useState('');
+  const [activeTab, setActiveTab] = useState<'sheet' | 'count'>('sheet');
   const [categoryFilter, setCategoryFilter] = useState('TODAS');
   const [statusFilter, setStatusFilter] = useState<'TODOS' | StockStatus>('TODOS');
   const [startDateStr, setStartDateStr] = useState('');
@@ -301,7 +305,38 @@ export const InventoryPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Cartões de Indicadores Rápidos */}
+      {/* Abas de Navegação entre Planilha e Inventário Físico */}
+      <div className="flex border-b border-gray-200 bg-white px-4 rounded-xl shadow-sige print:hidden">
+        <button
+          onClick={() => setActiveTab('sheet')}
+          className={`py-3 px-4 text-xs sm:text-sm font-semibold border-b-2 flex items-center gap-2 transition-colors ${
+            activeTab === 'sheet'
+              ? 'border-purple-600 text-purple-700 font-bold'
+              : 'border-transparent text-gray-500 hover:text-gray-700'
+          }`}
+        >
+          <TableProperties size={16} />
+          <span>Planilha de Estoque</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('count')}
+          className={`py-3 px-4 text-xs sm:text-sm font-semibold border-b-2 flex items-center gap-2 transition-colors ${
+            activeTab === 'count'
+              ? 'border-purple-600 text-purple-700 font-bold'
+              : 'border-transparent text-gray-500 hover:text-gray-700'
+          }`}
+        >
+          <ClipboardCheck size={16} />
+          <span>Inventário Físico (Contagem)</span>
+        </button>
+      </div>
+
+      {activeTab === 'count' ? (
+        <PhysicalInventoryView computedMaterials={computedMaterials} />
+      ) : (
+        <>
+          {/* Cartões de Indicadores Rápidos */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 print:hidden">
         <div className="bg-white p-3.5 sm:p-4 rounded-xl shadow-sige border border-gray-100">
           <span className="text-xs text-gray-500 font-medium block">Total de Materiais</span>
@@ -727,6 +762,8 @@ export const InventoryPage: React.FC = () => {
           </div>
         </div>
       </div>
+      </>
+      )}
 
       {/* Modal de Cadastro / Edição */}
       <MaterialFormModal

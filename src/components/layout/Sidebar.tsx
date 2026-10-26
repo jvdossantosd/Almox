@@ -6,6 +6,7 @@ import {
   ArrowLeftRight,
   ShoppingCart,
   RefreshCw,
+  TrendingUp,
   Settings,
   X,
 } from 'lucide-react';
@@ -51,6 +52,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
       icon: RefreshCw,
       badge: alertCount > 0 ? alertCount : null,
       badgeColor: 'bg-rose-500 text-white',
+    },
+    {
+      to: '/relatorios',
+      label: 'Relatórios & Inteligência',
+      icon: TrendingUp,
+      badge: null,
     },
     {
       to: '/configuracoes',

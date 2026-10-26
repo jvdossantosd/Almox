@@ -7,12 +7,14 @@ import {
   PurchaseRequest,
   Settings,
   MaterialStockComputed,
+  AuditEntry,
 } from '../types';
 import {
   initialMaterials,
   initialMovements,
   initialPurchases,
   initialSettings,
+  initialAuditLogs,
 } from '../data/initialData';
 import {
   calculateCurrentStock,
@@ -28,10 +30,21 @@ interface InventoryStoreState {
   movements: Movement[];
   purchases: PurchaseRequest[];
   settings: Settings;
+  auditLogs: AuditEntry[];
 
   // Feedback / Toasts
-  activeToast: { message: string; type: 'success' | 'error' | 'info' } | null;
-  showToast: (message: string, type?: 'success' | 'error' | 'info') => void;
+  activeToast: {
+    message: string;
+    type: 'success' | 'error' | 'info';
+    onUndo?: () => void;
+    undoLabel?: string;
+  } | null;
+  showToast: (
+    message: string,
+    type?: 'success' | 'error' | 'info',
+    onUndo?: () => void,
+    undoLabel?: string
+  ) => void;
   hideToast: () => void;
 
   // Ações de Materiais
@@ -45,6 +58,9 @@ interface InventoryStoreState {
   addMovement: (
     data: Omit<Movement, 'id'>
   ) => { success: boolean; errorMessage?: string; id?: string };
+  addBatchMovements: (
+    items: Array<Omit<Movement, 'id'>>
+  ) => { success: boolean; count: number; errorMessage?: string };
   deleteMovement: (id: string) => { success: boolean; message?: string };
   addInventoryAdjustment: (
     materialId: string,
@@ -82,6 +98,10 @@ interface InventoryStoreState {
   importDataFromJSON: (jsonData: string) => { success: boolean; error?: string };
   resetToExampleData: () => void;
   clearAllData: () => void;
+
+  // Trilha de Auditoria
+  addAuditEntry: (entry: Omit<AuditEntry, 'id' | 'timestamp'>) => void;
+  clearAuditLogs: () => void;
 }
 
 export const useInventoryStore = create<InventoryStoreState>()(
@@ -91,10 +111,11 @@ export const useInventoryStore = create<InventoryStoreState>()(
       movements: initialMovements,
       purchases: initialPurchases,
       settings: initialSettings,
+      auditLogs: initialAuditLogs,
       activeToast: null,
 
-      showToast: (message, type = 'success') => {
-        set({ activeToast: { message, type } });
+      showToast: (message, type = 'success', onUndo, undoLabel = 'Desfazer') => {
+        set({ activeToast: { message, type, onUndo, undoLabel } });
       },
       hideToast: () => {
         set({ activeToast: null });
@@ -113,6 +134,14 @@ export const useInventoryStore = create<InventoryStoreState>()(
         set((state) => ({
           materials: [...state.materials, newMaterial],
         }));
+        get().addAuditEntry({
+          action: 'CADASTRO',
+          entity: 'MATERIAL',
+          entityId: id,
+          description: `Cadastro do material "${data.name}" (${data.code})`,
+          responsible: 'Almoxarife',
+          details: `Estoque inicial: ${data.initialStock} ${data.unit}, Mínimo: ${data.minStock}`,
+        });
         get().showToast(`Material "${data.name}" cadastrado com sucesso!`);
         return id;
       },
@@ -216,23 +245,129 @@ export const useInventoryStore = create<InventoryStoreState>()(
           movements: [newMovement, ...state.movements],
         }));
 
+        const undoAdd = () => {
+          set((state) => ({
+            movements: state.movements.filter((m) => m.id !== id),
+          }));
+          get().showToast('Lançamento desfeito.', 'info');
+        };
+
         const actionText = data.type === 'IN' ? 'Entrada' : 'Saída';
-        get().showToast(`${actionText} de ${quantity} ${material.unit} registrada com sucesso!`);
+        get().addAuditEntry({
+          action: data.type === 'IN' ? 'ENTRADA' : 'SAIDA',
+          entity: 'MOVIMENTACAO',
+          entityId: id,
+          description: `${actionText} de ${quantity} ${material.unit} (${data.document})`,
+          responsible: data.responsible,
+          details: `Material: ${material.name} - Contraparte: ${data.counterparty}`,
+        });
+        get().showToast(
+          `${actionText} de ${quantity} ${material.unit} registrada com sucesso!`,
+          'success',
+          undoAdd,
+          'Desfazer'
+        );
         return { success: true, id };
+      },
+
+      addBatchMovements: (items) => {
+        const { materials, movements, settings } = get();
+        if (items.length === 0) return { success: false, count: 0, errorMessage: 'Nenhum item informado.' };
+
+        const newMovs: Movement[] = [];
+        const runningMovements = [...movements];
+
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i];
+          const mat = materials.find((m) => m.id === item.materialId);
+          if (!mat) return { success: false, count: 0, errorMessage: `Material da linha ${i + 1} não encontrado.` };
+
+          const qty = roundPrecision(item.quantity);
+          if (qty <= 0 || isNaN(qty)) {
+            return { success: false, count: 0, errorMessage: `Quantidade inválida na linha ${i + 1}.` };
+          }
+
+          const unitValid = validateQuantityForUnit(qty, mat.unit);
+          if (!unitValid.valid) {
+            return { success: false, count: 0, errorMessage: `Linha ${i + 1}: ${unitValid.message}` };
+          }
+
+          if (item.type === 'OUT' && !item.isAdjustment) {
+            const curStock = calculateCurrentStock(
+              mat.initialStock,
+              runningMovements.filter((m) => m.materialId === mat.id)
+            );
+            const check = canPerformExit(
+              curStock,
+              qty,
+              settings.allowNegativeStock
+            );
+            if (!check.allowed) {
+              return { success: false, count: 0, errorMessage: `Linha ${i + 1}: ${check.errorMessage}` };
+            }
+          }
+
+          const newMov: Movement = {
+            ...item,
+            quantity: qty,
+            id: `mov-${Date.now()}-${i}-${Math.floor(Math.random() * 1000)}`,
+          };
+          newMovs.push(newMov);
+          runningMovements.unshift(newMov);
+        }
+
+        const insertedIds = new Set(newMovs.map((m) => m.id));
+        const undoBatch = () => {
+          set((state) => ({
+            movements: state.movements.filter((m) => !insertedIds.has(m.id)),
+          }));
+          get().showToast('Lote de lançamentos desfeito com sucesso.', 'info');
+        };
+
+        set((state) => ({
+          movements: [...newMovs, ...state.movements],
+        }));
+
+        get().showToast(
+          `${newMovs.length} movimentações lançadas em lote com sucesso!`,
+          'success',
+          undoBatch,
+          'Desfazer'
+        );
+        return { success: true, count: newMovs.length };
       },
 
       deleteMovement: (id) => {
         const { movements, materials, settings } = get();
+        const movementToDelete = movements.find((m) => m.id === id);
+        if (!movementToDelete) return { success: false, message: 'Movimentação não encontrada.' };
+
         const check = canDeleteMovement(id, movements, materials, settings.allowNegativeStock);
         if (!check.allowed) {
           get().showToast(check.message || 'Exclusão bloqueada para preservar a integridade do estoque.', 'error');
           return { success: false, message: check.message };
         }
 
+        const deletedCopy = { ...movementToDelete };
+        const undoDelete = () => {
+          set((state) => ({
+            movements: [deletedCopy, ...state.movements],
+          }));
+          get().showToast('Movimentação restaurada com sucesso!', 'success');
+        };
+
         set((state) => ({
           movements: state.movements.filter((m) => m.id !== id),
         }));
-        get().showToast('Movimentação excluída e saldos recalculados.', 'info');
+        get().addAuditEntry({
+          action: 'EXCLUSAO',
+          entity: 'MOVIMENTACAO',
+          entityId: id,
+          description: `Exclusão de movimentação (${movementToDelete.document})`,
+          responsible: movementToDelete.responsible || 'Almoxarife',
+          details: `Qtd: ${movementToDelete.quantity}, Tipo: ${movementToDelete.type}`,
+        });
+        get().showToast('Movimentação excluída e saldos recalculados.', 'info', undoDelete, 'Desfazer');
         return { success: true };
       },
 
@@ -286,6 +421,15 @@ export const useInventoryStore = create<InventoryStoreState>()(
           });
         }
 
+        get().addAuditEntry({
+          action: 'AJUSTE',
+          entity: 'MATERIAL',
+          entityId: materialId,
+          description: `Ajuste de inventário físico: contagem real ${safeRealCount} ${material.unit}`,
+          responsible,
+          details: `Diferença: ${diff > 0 ? `+${diff}` : diff} ${material.unit} (Doc: ${document || 'AJUSTE-INV'})`,
+        });
+
         get().showToast(`Inventário ajustado com sucesso para o saldo ${safeRealCount} ${material.unit}!`);
         return { success: true, message: 'Ajuste realizado.' };
       },
@@ -313,6 +457,15 @@ export const useInventoryStore = create<InventoryStoreState>()(
         set((state) => ({
           purchases: [newPurchase, ...state.purchases],
         }));
+
+        get().addAuditEntry({
+          action: 'CADASTRO',
+          entity: 'SOLICITACAO',
+          entityId: id,
+          description: `Solicitação de compra ${nextNumber} criada`,
+          responsible: data.requester || 'Carlos Almoxarife',
+          details: `Prioridade: ${data.priority}, Itens: ${data.items.length}`,
+        });
 
         get().showToast(`Solicitação de compra ${nextNumber} criada com sucesso!`);
         return { id, number: nextNumber };
@@ -428,6 +581,14 @@ export const useInventoryStore = create<InventoryStoreState>()(
           get().showToast(`Status da solicitação ${purchase.number} alterado para "${newStatus}".`);
         }
 
+        get().addAuditEntry({
+          action: 'STATUS_SC',
+          entity: 'SOLICITACAO',
+          entityId: id,
+          description: `Solicitação ${purchase.number} alterada para status "${newStatus}"`,
+          responsible: autoReceiveOptions?.responsible || purchase.requester || 'Gestor',
+        });
+
         return { success: true };
       },
 
@@ -526,6 +687,22 @@ export const useInventoryStore = create<InventoryStoreState>()(
         });
         get().showToast('Todos os dados foram apagados.', 'info');
       },
+
+      addAuditEntry: (entry) => {
+        const newEntry: AuditEntry = {
+          ...entry,
+          id: `aud-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          timestamp: new Date().toISOString(),
+        };
+        set((state) => ({
+          auditLogs: [newEntry, ...(state.auditLogs || [])].slice(0, 500),
+        }));
+      },
+
+      clearAuditLogs: () => {
+        set({ auditLogs: [] });
+        get().showToast('Trilha de auditoria limpa.', 'info');
+      },
     }),
     {
       name: 'estoque-lite-storage',
@@ -537,9 +714,14 @@ export const useInventoryStore = create<InventoryStoreState>()(
             movements: initialMovements,
             purchases: initialPurchases,
             settings: initialSettings,
+            auditLogs: initialAuditLogs,
           };
         }
-        return persistedState as InventoryStoreState;
+        const state = persistedState as InventoryStoreState;
+        if (!state.auditLogs) {
+          state.auditLogs = initialAuditLogs;
+        }
+        return state;
       },
       storage: createJSONStorage(() => localStorage),
     }

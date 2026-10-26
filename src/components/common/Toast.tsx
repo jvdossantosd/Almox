@@ -36,6 +36,17 @@ export const Toast: React.FC = () => {
       >
         {icons[activeToast.type]}
         <p className="text-sm font-medium leading-snug flex-1">{activeToast.message}</p>
+        {activeToast.onUndo && (
+          <button
+            onClick={() => {
+              activeToast.onUndo?.();
+              hideToast();
+            }}
+            className="px-2.5 py-1 text-xs font-bold bg-purple-700 hover:bg-purple-800 text-white rounded-lg transition-colors shrink-0 shadow-sm"
+          >
+            {activeToast.undoLabel || 'Desfazer'}
+          </button>
+        )}
         <button
           onClick={hideToast}
           className="p-1 text-gray-400 hover:text-gray-600 rounded-md transition-colors"

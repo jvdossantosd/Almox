@@ -5,6 +5,7 @@ import { QuickShortcuts } from './QuickShortcuts';
 import { Sidebar } from './Sidebar';
 import { Toast } from '../common/Toast';
 import { QuickMovementModal } from '../inventory/QuickMovementModal';
+import { GlobalSearchModal } from '../common/GlobalSearchModal';
 import { MovementType } from '../../types';
 
 export interface LayoutContextType {
@@ -69,6 +70,9 @@ export const Layout: React.FC = () => {
           defaultType={quickMovementState.type}
           initialMaterialId={quickMovementState.materialId}
         />
+
+        {/* Modal Spotlight de Busca Global (Ctrl+K) */}
+        <GlobalSearchModal />
 
         {/* Toast de Feedback */}
         <Toast />

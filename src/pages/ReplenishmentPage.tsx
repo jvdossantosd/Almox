@@ -4,7 +4,10 @@ import {
   useInventoryStore,
   useComputedMaterials,
 } from '../store/useInventoryStore';
-import { formatNumber, formatDate } from '../lib/formatters';
+import { formatNumber, formatDate, toInputDateFormat } from '../lib/formatters';
+import { calculateConsumptionMetrics, calculateSuggestedPurchaseByConsumption, groupItemsBySupplier } from '../lib/calculations';
+import { Badge } from '../components/ui/Badge';
+import { Button } from '../components/ui/Button';
 import {
   ResponsiveContainer,
   BarChart,
@@ -25,11 +28,19 @@ import {
   CheckCircle2,
   Filter,
   ArrowRight,
+  TrendingDown,
+  Clock,
+  Zap,
+  Layers,
 } from 'lucide-react';
 
 export const ReplenishmentPage: React.FC = () => {
   const navigate = useNavigate();
   const settings = useInventoryStore((state) => state.settings);
+  const movements = useInventoryStore((state) => state.movements);
+  const materials = useInventoryStore((state) => state.materials);
+  const addPurchaseRequest = useInventoryStore((state) => state.addPurchaseRequest);
+  const showToast = useInventoryStore((state) => state.showToast);
   const computedList = useComputedMaterials();
 
   // Filtro de severidade clicável pelos 3 contadores
@@ -38,6 +49,8 @@ export const ReplenishmentPage: React.FC = () => {
   >('TODOS');
   const [selectedCategory, setSelectedCategory] = useState<string>('TODAS');
   const [selectedSupplier, setSelectedSupplier] = useState<string>('TODOS');
+  const [sortBy, setSortBy] = useState<'urgency' | 'status' | 'consumption' | 'volume'>('urgency');
+  const [coverageTargetDays, setCoverageTargetDays] = useState<number>(30);
 
   // Seleção de itens por checkbox
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -48,8 +61,8 @@ export const ReplenishmentPage: React.FC = () => {
   const lowList = computedList.filter((c) => c.status === 'Baixo');
   const okList = computedList.filter((c) => c.status === 'OK');
 
-  // Itens que precisam de reposição ordenados do mais crítico para o menos
-  const alertItems = useMemo(() => {
+  // Cálculo de Métricas de Consumo e Cobertura Inteligente
+  const enrichedAlertItems = useMemo(() => {
     return computedList
       .filter((c) => c.needsReplenishment)
       .filter((c) => {
@@ -58,13 +71,49 @@ export const ReplenishmentPage: React.FC = () => {
         if (selectedSupplier !== 'TODOS' && c.material.defaultSupplier !== selectedSupplier) return false;
         return true;
       })
+      .map((item) => {
+        const consumption = calculateConsumptionMetrics(
+          item.material.id,
+          movements,
+          item.currentStock
+        );
+        const smartPurchaseQty = calculateSuggestedPurchaseByConsumption(
+          item.currentStock,
+          item.material.minStock,
+          consumption.dailyConsumption,
+          coverageTargetDays,
+          item.material.unit
+        );
+        // Usa a maior sugestão entre o fator de segurança e a projeção de consumo
+        const finalSuggestedQty = Math.max(item.suggestedPurchaseQty, smartPurchaseQty);
+
+        return {
+          ...item,
+          consumption,
+          smartPurchaseQty: finalSuggestedQty,
+        };
+      })
       .sort((a, b) => {
-        // Zerados primeiro, depois menor ratio saldo/mínimo
-        if (a.status === 'Zerado' && b.status !== 'Zerado') return -1;
-        if (b.status === 'Zerado' && a.status !== 'Zerado') return 1;
-        return a.ratio - b.ratio;
+        if (sortBy === 'urgency') {
+          // Maior pontuação de urgência primeiro
+          return b.consumption.urgencyScore - a.consumption.urgencyScore;
+        }
+        if (sortBy === 'status') {
+          if (a.status === 'Zerado' && b.status !== 'Zerado') return -1;
+          if (b.status === 'Zerado' && a.status !== 'Zerado') return 1;
+          return a.ratio - b.ratio;
+        }
+        if (sortBy === 'consumption') {
+          return b.consumption.dailyConsumption - a.consumption.dailyConsumption;
+        }
+        if (sortBy === 'volume') {
+          return b.smartPurchaseQty - a.smartPurchaseQty;
+        }
+        return 0;
       });
-  }, [computedList, selectedSeverity, selectedCategory, selectedSupplier]);
+  }, [computedList, movements, selectedSeverity, selectedCategory, selectedSupplier, sortBy, coverageTargetDays]);
+
+  const alertItems = enrichedAlertItems;
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => {
@@ -88,6 +137,44 @@ export const ReplenishmentPage: React.FC = () => {
     // Salvar itens temporários na sessionStorage para carregar direto no editor de compra
     sessionStorage.setItem('pendingPurchaseMaterialIds', JSON.stringify(idsToInclude));
     navigate('/compras?nova=true');
+  };
+
+  const handleGeneratePurchaseBySupplier = () => {
+    const selectedList = computedList.filter((c) => selectedIds.has(c.material.id));
+    if (selectedList.length === 0) return;
+
+    const itemsToOrder = selectedList.map((c) => ({
+      materialId: c.material.id,
+      quantity: c.suggestedPurchaseQty > 0 ? c.suggestedPurchaseQty : 1,
+      estimatedUnitCost: c.material.unitCost || 0,
+      notes: `Reposição automática (Saldo: ${c.currentStock} / Mín: ${c.material.minStock})`,
+    }));
+
+    const grouped = groupItemsBySupplier(materials, itemsToOrder);
+    let count = 0;
+
+    grouped.forEach((groupItems, supplier) => {
+      const hasCritical = groupItems.some((i) => {
+        const comp = computedList.find((c) => c.material.id === i.materialId);
+        return comp?.status === 'Zerado' || comp?.status === 'Crítico';
+      });
+
+      addPurchaseRequest({
+        date: new Date().toISOString(),
+        requester: 'Carlos Almoxarife',
+        department: 'Almoxarifado',
+        priority: hasCritical ? 'Urgente' : 'Normal',
+        desiredDate: toInputDateFormat(new Date(Date.now() + 7 * 86400000)),
+        suggestedSupplier: supplier !== 'Fornecedor Não Definido' ? supplier : '',
+        justification: `Reposição de estoque gerada automaticamente para ${supplier}`,
+        status: 'Rascunho',
+        items: groupItems,
+      });
+      count++;
+    });
+
+    showToast(`${count} solicitações de compra geradas (separadas por fornecedor)!`, 'success');
+    navigate('/compras');
   };
 
   // Dados para Gráfico de Barras Horizontais (Top 6 mais críticos)
@@ -290,7 +377,7 @@ export const ReplenishmentPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Barra de Filtros adicionais (Categoria e Fornecedor) */}
+      {/* Barra de Filtros adicionais (Categoria, Fornecedor, Ordenação e Alvo de Cobertura) */}
       <div className="bg-white p-3.5 rounded-2xl shadow-sige border border-gray-100 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5 text-xs text-gray-500">
@@ -321,10 +408,39 @@ export const ReplenishmentPage: React.FC = () => {
               </option>
             ))}
           </select>
+
+          <div className="flex items-center gap-1.5 text-xs text-gray-500">
+            <Zap size={14} className="text-amber-500" />
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as 'urgency' | 'status' | 'consumption' | 'volume')}
+              className="py-1.5 px-3 bg-purple-50 border border-purple-200 rounded-xl text-xs font-semibold text-purple-900 focus:outline-none focus:ring-2 focus:ring-purple-500"
+            >
+              <option value="urgency">Ordenar: Mais Urgentes (Cobertura)</option>
+              <option value="status">Ordenar: Status Crítico Primeiro</option>
+              <option value="consumption">Ordenar: Maior Consumo Diário</option>
+              <option value="volume">Ordenar: Maior Volume de Compra</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1.5 text-xs text-gray-500">
+            <Clock size={14} className="text-purple-600" />
+            <span className="text-[11px] font-medium text-gray-600">Meta cobertura:</span>
+            <select
+              value={coverageTargetDays}
+              onChange={(e) => setCoverageTargetDays(Number(e.target.value))}
+              className="py-1.5 px-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-500"
+            >
+              <option value={15}>15 dias</option>
+              <option value={30}>30 dias (padrão)</option>
+              <option value={45}>45 dias</option>
+              <option value={60}>60 dias</option>
+            </select>
+          </div>
         </div>
 
-        <div className="text-xs text-gray-500">
-          Fator de reposição ativo: <span className="font-bold text-gray-800">{settings.replenishFactor}x o estoque mínimo</span>
+        <div className="text-xs text-gray-500 flex items-center gap-2">
+          <span>Fator de reposição: <strong className="text-gray-800">{settings.replenishFactor}x mín.</strong></span>
         </div>
       </div>
 
@@ -351,6 +467,8 @@ export const ReplenishmentPage: React.FC = () => {
 
             const isZero = item.status === 'Zerado';
             const isCritical = item.status === 'Crítico';
+            const coverage = item.consumption.daysOfCoverage;
+            const daily = item.consumption.dailyConsumption;
 
             return (
               <div
@@ -398,7 +516,32 @@ export const ReplenishmentPage: React.FC = () => {
                   <h4 className="font-bold text-gray-900 text-sm leading-snug line-clamp-2 min-h-[2.5rem]">
                     {mat.name}
                   </h4>
-                  <p className="text-[11px] text-gray-400 mt-0.5">{mat.category}</p>
+                  <p className="text-[11px] text-gray-400 mt-0.5 flex items-center justify-between">
+                    <span>{mat.category}</span>
+                    <span className="text-gray-500 font-medium">{mat.defaultSupplier}</span>
+                  </p>
+
+                  {/* Badge de Cobertura Inteligente */}
+                  <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
+                    {coverage === 0 ? (
+                      <Badge variant="danger" size="sm" dot>Esgotado (0 dias)</Badge>
+                    ) : coverage <= 7 ? (
+                      <Badge variant="danger" size="sm" dot>{coverage} dias de cobertura</Badge>
+                    ) : coverage <= 15 ? (
+                      <Badge variant="warning" size="sm" dot>{coverage} dias de cobertura</Badge>
+                    ) : coverage === Infinity ? (
+                      <Badge variant="neutral" size="sm">Sem saídas recentes</Badge>
+                    ) : (
+                      <Badge variant="info" size="sm">{coverage} dias de cobertura</Badge>
+                    )}
+
+                    {daily > 0 && (
+                      <span className="text-[10px] text-gray-500 font-medium flex items-center gap-1">
+                        <TrendingDown size={11} className="text-gray-400" />
+                        {formatNumber(daily)} {mat.unit}/dia
+                      </span>
+                    )}
+                  </div>
 
                   {/* Destaque Saldo / Mínimo */}
                   <div className="my-3 p-2.5 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-between">
@@ -426,7 +569,7 @@ export const ReplenishmentPage: React.FC = () => {
 
                     <div className="text-right">
                       <span className="text-[10px] uppercase font-semibold text-gray-400 block">
-                        Faltam
+                        Faltam p/ mín.
                       </span>
                       <span className="text-xs font-bold text-red-700">
                         {formatNumber(deficit)} {mat.unit}
@@ -445,12 +588,12 @@ export const ReplenishmentPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Rodapé do Card: Quantidade Sugerida e Fornecedor */}
+                {/* Rodapé do Card: Quantidade Sugerida Inteligente */}
                 <div className="pt-2 border-t border-gray-100 flex items-center justify-between text-xs">
                   <div>
-                    <span className="text-[10px] text-gray-400 block">Compra sugerida:</span>
+                    <span className="text-[10px] text-gray-400 block font-medium">Compra sugerida ({coverageTargetDays}d):</span>
                     <span className="font-bold text-purple-900 text-sm">
-                      {formatNumber(item.suggestedPurchaseQty)} {mat.unit}
+                      {formatNumber(item.smartPurchaseQty)} {mat.unit}
                     </span>
                   </div>
 
@@ -479,14 +622,27 @@ export const ReplenishmentPage: React.FC = () => {
             </span>
           </div>
 
-          <button
-            onClick={handleGeneratePurchase}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-md transition-colors"
-          >
-            <ShoppingCart size={16} />
-            <span>Gerar Solicitação de Compra</span>
-            <ArrowRight size={14} />
-          </button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="md"
+              onClick={handleGeneratePurchaseBySupplier}
+              icon={Layers}
+              className="bg-purple-900/40 text-purple-200 border-purple-400/50 hover:bg-purple-800/60 hover:text-white"
+            >
+              <span>Separar por Fornecedor</span>
+            </Button>
+
+            <Button
+              variant="success"
+              size="md"
+              onClick={handleGeneratePurchase}
+              icon={ShoppingCart}
+            >
+              <span>Gerar SC Unificada</span>
+              <ArrowRight size={14} className="ml-1" />
+            </Button>
+          </div>
         </div>
       )}
     </div>

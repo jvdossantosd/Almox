@@ -1,0 +1,19 @@
+{
+  "name": "EstoqueLite - Controle de Estoque",
+  "short_name": "EstoqueLite",
+  "description": "Sistema moderno de controle de estoque de materiais, movimentações, reposição e compras",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F8F9FC",
+  "theme_color": "#5B21B6",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

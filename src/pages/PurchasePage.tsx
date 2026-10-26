@@ -23,7 +23,9 @@ import {
   formatNumber,
   toInputDateFormat,
   parseLocaleNumber,
+  formatPurchaseSummaryForCopy,
 } from '../lib/formatters';
+import { groupItemsBySupplier } from '../lib/calculations';
 import {
   Plus,
   Search,
@@ -37,6 +39,8 @@ import {
   Sparkles,
   Building2,
   X,
+  MessageSquareShare,
+  Layers,
 } from 'lucide-react';
 
 export const PurchasePage: React.FC = () => {
@@ -288,6 +292,65 @@ export const PurchasePage: React.FC = () => {
     setReceivePurchaseTarget(null);
   };
 
+  const handleCopySummary = async (purchase: PurchaseRequest) => {
+    try {
+      const summary = formatPurchaseSummaryForCopy(purchase, materialsMap, settings.companyName);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(summary);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = summary;
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
+      showToast(`Resumo da solicitação ${purchase.number} copiado! Pronto para WhatsApp ou e-mail.`, 'success');
+    } catch {
+      showToast('Falha ao copiar texto para a área de transferência.', 'error');
+    }
+  };
+
+  const handleGenerateBySupplier = () => {
+    const belowMin = computedMaterials.filter((c) => c.needsReplenishment);
+    if (belowMin.length === 0) {
+      showToast('Nenhum material está com necessidade de reposição no momento.', 'info');
+      return;
+    }
+
+    const itemsToOrder = belowMin.map((c) => ({
+      materialId: c.material.id,
+      quantity: c.suggestedPurchaseQty > 0 ? c.suggestedPurchaseQty : 1,
+      estimatedUnitCost: c.material.unitCost || 0,
+      notes: `Reposição automática (Saldo: ${c.currentStock} / Mín: ${c.material.minStock})`,
+    }));
+
+    const grouped = groupItemsBySupplier(materials, itemsToOrder);
+    let createdCount = 0;
+
+    grouped.forEach((groupItems, supplierName) => {
+      const hasCritical = groupItems.some((i) => {
+        const comp = computedMap.get(i.materialId);
+        return comp?.status === 'Zerado' || comp?.status === 'Crítico';
+      });
+
+      addPurchaseRequest({
+        date: new Date().toISOString(),
+        requester: 'Carlos Almoxarife',
+        department: 'Almoxarifado',
+        priority: hasCritical ? 'Urgente' : 'Normal',
+        desiredDate: toInputDateFormat(new Date(Date.now() + 7 * 86400000)),
+        suggestedSupplier: supplierName !== 'Fornecedor Não Definido' ? supplierName : '',
+        justification: `Solicitação gerada automaticamente e agrupada para o fornecedor: ${supplierName}`,
+        status: 'Rascunho',
+        items: groupItems,
+      });
+      createdCount++;
+    });
+
+    showToast(`${createdCount} solicitações de compra geradas automaticamente por fornecedor!`, 'success');
+  };
+
   // Cálculo do total geral do documento
   const totalDocumentValue = items.reduce(
     (sum, item) => sum + (item.quantity || 0) * (item.estimatedUnitCost || 0),
@@ -324,13 +387,24 @@ export const PurchasePage: React.FC = () => {
               </p>
             </div>
 
-            <button
-              onClick={handleCreateNew}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sige-purple text-white hover:bg-purple-800 text-xs sm:text-sm font-semibold shadow-md transition-colors self-start sm:self-center"
-            >
-              <Plus size={16} />
-              <span>Nova Solicitação</span>
-            </button>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                onClick={handleGenerateBySupplier}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-900 text-xs sm:text-sm font-semibold transition-colors"
+                title="Gera uma solicitação separada para cada fornecedor dos itens com reposição necessária"
+              >
+                <Layers size={16} className="text-purple-700" />
+                <span>Gerar por Fornecedor (Auto)</span>
+              </button>
+
+              <button
+                onClick={handleCreateNew}
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-sige-purple text-white hover:bg-purple-800 text-xs sm:text-sm font-semibold shadow-md transition-colors"
+              >
+                <Plus size={16} />
+                <span>Nova Solicitação</span>
+              </button>
+            </div>
           </div>
 
           {/* Barra de Filtros */}
@@ -484,6 +558,14 @@ export const PurchasePage: React.FC = () => {
                                 <FileSpreadsheet size={15} />
                               </button>
 
+                              <button
+                                onClick={() => handleCopySummary(req)}
+                                className="p-1 rounded-lg text-gray-400 hover:text-emerald-600 hover:bg-emerald-50"
+                                title="Copiar resumo formatado para WhatsApp ou E-mail"
+                              >
+                                <MessageSquareShare size={15} />
+                              </button>
+
                               {req.status !== 'Recebida' && (
                                 <button
                                   onClick={() => setPurchaseToDelete(req)}
@@ -554,6 +636,31 @@ export const PurchasePage: React.FC = () => {
               >
                 <FileSpreadsheet size={15} className="text-emerald-600" />
                 <span>Excel</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const reqToCopy: PurchaseRequest = {
+                    id: activePurchaseId || 'temp',
+                    number: docNumber,
+                    date: `${dateStr}T${new Date().toTimeString().slice(0, 8)}`,
+                    requester,
+                    department,
+                    priority,
+                    desiredDate,
+                    suggestedSupplier,
+                    justification,
+                    status,
+                    items,
+                  };
+                  handleCopySummary(reqToCopy);
+                }}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 text-xs font-semibold transition-colors"
+                title="Copiar resumo formatado para colar diretamente no WhatsApp ou E-mail"
+              >
+                <MessageSquareShare size={15} className="text-emerald-600" />
+                <span>Copiar Resumo (WhatsApp)</span>
               </button>
 
               <button

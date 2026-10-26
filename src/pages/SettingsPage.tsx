@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { useInventoryStore } from '../store/useInventoryStore';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { Modal } from '../components/common/Modal';
+import { AuditTrailModal } from '../components/common/AuditTrailModal';
 import { parseLocaleNumber, formatDateTime } from '../lib/formatters';
 import {
   Save,
@@ -16,6 +17,7 @@ import {
   Plus,
   X,
   CheckCircle2,
+  ShieldCheck,
 } from 'lucide-react';
 
 export const SettingsPage: React.FC = () => {
@@ -47,6 +49,7 @@ export const SettingsPage: React.FC = () => {
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [clearConfirmOpen1, setClearConfirmOpen1] = useState(false);
   const [clearConfirmOpen2, setClearConfirmOpen2] = useState(false);
+  const [auditModalOpen, setAuditModalOpen] = useState(false);
 
   // Pré-visualização de Backup JSON
   const [jsonPreviewData, setJsonPreviewData] = useState<{
@@ -414,6 +417,38 @@ export const SettingsPage: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* Governança e Trilha de Auditoria */}
+      <div className="bg-white p-5 rounded-2xl shadow-sige border border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="p-2 rounded-xl bg-purple-100 text-purple-700">
+              <ShieldCheck size={20} />
+            </span>
+            <h3 className="text-base font-bold text-gray-900 font-display">
+              Trilha de Auditoria e Rastreabilidade
+            </h3>
+          </div>
+          <p className="text-xs text-gray-500 mt-1">
+            Consulte os registros imutáveis de quem cadastrou, movimentou ou alterou registros no sistema.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setAuditModalOpen(true)}
+          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors shrink-0"
+        >
+          <ShieldCheck size={16} />
+          <span>Ver Trilha de Auditoria</span>
+        </button>
+      </div>
+
+      {/* Modal da Trilha de Auditoria */}
+      <AuditTrailModal
+        isOpen={auditModalOpen}
+        onClose={() => setAuditModalOpen(false)}
+      />
 
       {/* Confirmação 1: Restaurar Dados de Exemplo */}
       <ConfirmDialog

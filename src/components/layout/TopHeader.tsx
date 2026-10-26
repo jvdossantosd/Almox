@@ -3,10 +3,12 @@ import { useInventoryStore } from '../../store/useInventoryStore';
 import { NavLink } from 'react-router-dom';
 import {
   Boxes,
+  Wifi,
   WifiOff,
   Settings,
   HelpCircle,
   Menu,
+  Search,
 } from 'lucide-react';
 
 interface TopHeaderProps {
@@ -15,6 +17,20 @@ interface TopHeaderProps {
 
 export const TopHeader: React.FC<TopHeaderProps> = ({ onToggleMobileMenu }) => {
   const settings = useInventoryStore((state) => state.settings);
+  const [isOnline, setIsOnline] = React.useState(navigator.onLine);
+
+  React.useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
 
   return (
     <header className="bg-sige-purple text-white shadow-md sticky top-0 z-40 select-none print:hidden">
@@ -47,6 +63,26 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onToggleMobileMenu }) => {
           </NavLink>
         </div>
 
+        {/* Centro: Barra de Busca Global (Ctrl+K) */}
+        <div className="hidden md:flex items-center flex-1 max-w-sm mx-4 lg:mx-8">
+          <button
+            onClick={() => {
+              const event = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true });
+              window.dispatchEvent(event);
+            }}
+            className="w-full flex items-center justify-between px-3 py-1.5 rounded-xl bg-purple-950/40 hover:bg-purple-950/60 border border-purple-400/30 text-xs text-purple-200 transition-colors shadow-inner"
+            title="Abrir busca global (Ctrl+K)"
+          >
+            <div className="flex items-center gap-2">
+              <Search size={14} className="text-purple-300" />
+              <span>Buscar tudo no sistema...</span>
+            </div>
+            <kbd className="px-1.5 py-0.5 rounded bg-purple-900/80 border border-purple-400/30 text-[10px] font-mono text-purple-300">
+              Ctrl+K
+            </kbd>
+          </button>
+        </div>
+
         {/* Direita: Indicadores de Status e Ações */}
         <div className="flex items-center gap-3 sm:gap-6">
           {/* Indicador de Salvo Automaticamente */}
@@ -58,10 +94,26 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onToggleMobileMenu }) => {
             <span className="font-medium">Salvo automaticamente</span>
           </div>
 
-          {/* Indicador de Modo Offline */}
-          <div className="hidden md:flex items-center gap-1.5 text-xs text-purple-100 bg-white/10 px-2.5 py-1 rounded-full border border-white/10">
-            <WifiOff size={13} className="text-purple-300" />
-            <span className="font-medium">Modo offline</span>
+          {/* Indicador de Status de Rede (PWA Online / Offline) */}
+          <div
+            className={`hidden md:flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full border transition-colors ${
+              isOnline
+                ? 'bg-emerald-500/15 text-emerald-200 border-emerald-400/30'
+                : 'bg-amber-500/20 text-amber-200 border-amber-400/40'
+            }`}
+            title={isOnline ? 'Conectado à rede (PWA pronto)' : 'Sem conexão de rede - Operando em modo offline'}
+          >
+            {isOnline ? (
+              <>
+                <Wifi size={13} className="text-emerald-300" />
+                <span className="font-medium">Online</span>
+              </>
+            ) : (
+              <>
+                <WifiOff size={13} className="text-amber-300 animate-pulse" />
+                <span className="font-medium font-semibold">Modo Offline</span>
+              </>
+            )}
           </div>
 
           {/* Links de Atalho: Ajuda e Configurações */}

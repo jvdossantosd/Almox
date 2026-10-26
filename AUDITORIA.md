@@ -89,3 +89,70 @@ flowchart TD
    - Zero `any` verificado em todo o código.
    - Mídia print A4 refinada.
    - Suíte completa de testes automatizados com Vitest (29/29 aprovados).
+
+---
+
+## 4. Design Pass & Componentes Base Reutilizáveis
+
+Foi realizada a consolidação completa do design system do EstoqueLite com tokens no Tailwind e CSS:
+- **Tokens Consolidados:** Paleta corporativa SIGE/Roxo (`sige-purple: #5B21B6`, `sige-purple-dark: #3B1F6E`, `sige-purple-light: #7C3AED`), superfícies de cards (`sige-card: #FFFFFF`, `sige-bg: #F8F9FC`), bordas refinadas (`#E2E8F0`), escala de tipografia com suporte nativo a `font-mono` com `tabular-nums` e suporte completo a `prefers-reduced-motion`.
+- **Biblioteca de Componentes UI (`src/components/ui/`):**
+  - `Button.tsx`: Variantes (`primary`, `secondary`, `outline`, `danger`, `ghost`, `purple`), tamanhos (`xs`, `sm`, `md`, `lg`), suporte a ícones e estado `isLoading` com spinner.
+  - `Card.tsx`: Containers com sombra suave, bordas arredondadas e padding padronizado.
+  - `Badge.tsx`: Badges semânticos com variantes de status (`success`, `warning`, `danger`, `info`, `purple`, `neutral`).
+  - `Input.tsx` e `Select.tsx`: Campos de formulário com estados de foco roxo, mensagens de erro e labels acessíveis.
+  - `Table.tsx`: Tabela com cabeçalho fixo, suporte a hover, listras alternadas e alinhamento numérico.
+  - `Tabs.tsx`: Navegação em abas moderna com transição de foco.
+  - `EmptyState.tsx`: Telas de estado vazio informativas com ícone, título descritivo e botão de ação primária.
+  - `Skeleton.tsx`: Placeholders animados para estados de carregamento.
+
+---
+
+## 5. Evolução do Produto (Etapa C.3 - Conclusão Integral)
+
+Todas as 6 áreas de evolução funcional foram implementadas, integradas e verificadas ponta a ponta:
+
+### a) Reposição Inteligente com Consumo Médio e Cobertura
+- **Motor de Cálculo:** Funções puras `calculateConsumptionMetrics` e `calculateSuggestedPurchaseByConsumption` em `src/lib/calculations.ts`.
+- **Métricas de Consumo:** Consumo médio diário e mensal ponderado nas janelas de 30, 60 e 90 dias.
+- **Dias de Cobertura:** Projeção matemática de quantos dias o saldo atual suportará a demanda diária real.
+- **Ordenação por Urgência:** Score numérico de criticidade com badges visuais (`Esgotado`, `Crítico < 7d`, `Atenção < 15d`, `OK`).
+- **Interface em `ReplenishmentPage.tsx`:** Filtro de dias desejados de cobertura (15, 30, 45, 60 dias) recalculando em tempo real as sugestões de compra.
+
+### b) Inventário Físico e Contagem Cega
+- **Interface Dedicada:** `PhysicalInventoryView.tsx` integrado via aba na tela de Estoque.
+- **Contagem em Tempo Real:** Campo "Contado" com cálculo automático de diferença (+ Sobra, - Falta, 0 Bateu).
+- **Aplicação Automática:** Modal de confirmação que sintetiza os ajustes e lança as movimentações de `AJUSTE_BALANCO` com saldo anterior e posterior registrados.
+- **Folha de Contagem Impressa:** Layout de impressão A4 para contagem física em prateleiras sem revelar o saldo do sistema (contagem cega).
+
+### c) Solicitação de Compra Inteligente
+- **Agrupamento por Fornecedor:** Função `groupItemsBySupplier` com opção "Gerar por Fornecedor (Auto)" no `PurchasePage.tsx` e na barra de ações rápidas de `ReplenishmentPage.tsx`, gerando pedidos segmentados com um clique.
+- **Copiar Resumo (WhatsApp / E-mail):** Função `formatPurchaseSummaryForCopy` com botão de cópia de texto pronto e formatado com emojis, totais e itens para cotação rápida com fornecedores.
+
+### d) Produtividade Avançada
+- **Busca Global (Ctrl+K):** Modal rápido estilo Spotlight (`GlobalSearchModal.tsx`) disparado por teclado ou cabeçalho para pesquisa instantânea de materiais, atalhos do sistema e filtros rápidos.
+- **Lançamento em Lote:** Componente `BatchMovementForm.tsx` na tela de Movimentações, permitindo digitar múltiplas linhas com seleção de material, tipo, quantidade, documento e fornecedor de uma vez.
+- **Leitor de Código de Barras:** Suporte a autofoco e submissão por `Enter` nos formulários de movimentação e busca.
+- **Desfazer (Undo):** Mecanismo de reversão imediata via Toast após exclusão ou inclusão indevida de movimentação.
+
+### e) Relatórios Executivos e Curva ABC
+- **Nova Tela `ReportsPage.tsx`:** 4 relatórios estratégicos integrados ao menu lateral e busca global:
+  1. *Posição de Estoque Valorizada em R$:* Custo total imobilizado por categoria e unidade, com cards de KPI e tabela detalhada.
+  2. *Análise de Curva ABC:* Classificação Pareto (A = 80% do valor, B = 15%, C = 5%) com gráfico interativo e percentuais acumulados.
+  3. *Itens Parados (Sem Giro):* Identificação de materiais sem saída há X dias (30, 60, 90, 180 dias) com cálculo de capital parado.
+  4. *Movimentações por Período:* Extrato consolidado de entradas e saídas por intervalo de datas.
+- **Exportações:** Exportação completa para planilhas Excel (.xlsx) e suporte a impressão formatada em PDF/A4 para cada relatório.
+
+### f) Trilha de Auditoria e PWA Instalável Offline
+- **Trilha de Auditoria (`AuditTrailModal.tsx`):** Registro imutável de ações (`CADASTRO`, `EDICAO`, `ENTRADA`, `SAIDA`, `AJUSTE`, `EXCLUSAO`, `IMPORTACAO`, `BACKUP`) contendo data/hora, responsável, entidade e detalhes, com busca, filtros e exportação.
+- **PWA Offline:** Service worker (`public/sw.js`) com estratégia stale-while-revalidate e fallback para `index.html`, manifesto de aplicativo (`manifest.webmanifest`), ícones SVG e indicador dinâmico de status online/offline na barra superior.
+
+---
+
+## 6. Evidências de Testes e Qualidade
+
+- **Suíte de Testes Automatizados (Vitest):** **36/36 testes aprovados** (100% de sucesso).
+  - Testes unitários de motor de cálculo: 35 testes (`src/lib/calculations.test.ts`).
+  - Testes de fluxo de integração E2E: 1 teste cobrindo cadastro, entrada, saída crítica, reposição, SC e recuperação de backup (`src/lib/e2e.test.ts`).
+- **Verificação TypeScript (`tsc --noEmit`):** 0 erros.
+- **Build de Produção (`vite build`):** Sucesso completo com chunks otimizados e carregamento assíncrono.
