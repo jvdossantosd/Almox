@@ -304,6 +304,7 @@ describe('Regras de Negócio e Cálculos de Estoque', () => {
       const t0 = performance.now();
       const computed = computeAllMaterialsStock(materials, movements, 2);
       const duration = performance.now() - t0;
+      console.info(`[BENCHMARK] 2.000 materiais x 20.000 movimentações processados em: ${duration.toFixed(2)} ms`);
 
       expect(computed.length).toBe(2000);
       expect(duration).toBeLessThan(1000); // 20.000 movimentações e 2.000 materiais em menos de 1s

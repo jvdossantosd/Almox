@@ -137,6 +137,68 @@ export function exportPurchaseRequestToExcel(
 }
 
 /**
+ * Valida e processa dados brutos extraídos de planilha Excel
+ */
+export function parseMaterialsData(rawJson: Record<string, unknown>[]): {
+  valid: Partial<Material>[];
+  invalid: { row: number; data: Record<string, unknown>; reason: string }[];
+} {
+  const valid: Partial<Material>[] = [];
+  const invalid: { row: number; data: Record<string, unknown>; reason: string }[] = [];
+
+  rawJson.forEach((row, idx) => {
+    const code = String(row['Código'] || row['Codigo'] || row['code'] || '').trim();
+    const name = String(row['Material'] || row['Nome'] || row['name'] || '').trim();
+
+    if (!code || !name) {
+      invalid.push({ row: idx + 2, data: row, reason: 'Código ou Nome do material ausente' });
+      return;
+    }
+
+    const rawUnit = String(row['Unidade'] || row['Un.'] || row['unit'] || 'un').trim();
+    if (!VALID_UNITS.has(rawUnit)) {
+      invalid.push({ row: idx + 2, data: row, reason: `Unidade inválida: "${rawUnit}"` });
+      return;
+    }
+
+    valid.push({
+      code,
+      name,
+      category: String(row['Categoria'] || row['category'] || 'Geral').trim(),
+      unit: rawUnit as UnitType,
+      minStock: parseLocaleNumber(
+        (row['Estoque Mínimo'] ?? row['Minimo'] ?? row['minStock']) as string | number,
+        0
+      ),
+      initialStock: parseLocaleNumber(
+        (row['Estoque Inicial'] ?? row['Saldo'] ?? row['initialStock']) as string | number,
+        0
+      ),
+      location: String(row['Localização'] || row['Localizacao'] || row['location'] || '').trim(),
+      defaultSupplier: String(row['Fornecedor Padrão'] || row['Fornecedor'] || row['defaultSupplier'] || '').trim(),
+      unitCost: parseLocaleNumber(
+        (row['Custo Unit. (R$)'] ?? row['Custo Unit.'] ?? row['Custo'] ?? row['unitCost']) as string | number,
+        0
+      ),
+      active: true,
+    });
+  });
+
+  return { valid, invalid };
+}
+
+/**
+ * Lê e valida um ArrayBuffer de arquivo Excel (.xlsx / .xls)
+ */
+export function parseMaterialsFromBuffer(buffer: ArrayBuffer) {
+  const workbook = XLSX.read(buffer, { type: 'array' });
+  const firstSheetName = workbook.SheetNames[0];
+  const worksheet = workbook.Sheets[firstSheetName];
+  const rawJson: Record<string, unknown>[] = XLSX.utils.sheet_to_json(worksheet);
+  return parseMaterialsData(rawJson);
+}
+
+/**
  * Importa materiais de arquivo Excel (.xlsx ou .xls) com decodificação segura via ArrayBuffer
  * e suporte completo a vírgula decimal pt-BR ('14,50', '1.250,00', etc.).
  */
@@ -146,39 +208,8 @@ export function parseMaterialsExcel(file: File): Promise<Partial<Material>[]> {
     reader.onload = (e) => {
       try {
         const buffer = e.target?.result as ArrayBuffer;
-        const workbook = XLSX.read(buffer, { type: 'array' });
-        const firstSheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheetName];
-        const rawJson: Record<string, unknown>[] = XLSX.utils.sheet_to_json(worksheet);
-
-        const parsed: Partial<Material>[] = rawJson.map((row) => {
-          const rawUnit = String(row['Unidade'] || row['Un.'] || row['unit'] || 'un').trim();
-          const unit: UnitType = VALID_UNITS.has(rawUnit) ? (rawUnit as UnitType) : 'un';
-
-          return {
-            code: String(row['Código'] || row['Codigo'] || row['code'] || '').trim(),
-            name: String(row['Material'] || row['Nome'] || row['name'] || '').trim(),
-            category: String(row['Categoria'] || row['category'] || 'Geral').trim(),
-            unit,
-            minStock: parseLocaleNumber(
-              (row['Estoque Mínimo'] ?? row['Minimo'] ?? row['minStock']) as string | number,
-              0
-            ),
-            initialStock: parseLocaleNumber(
-              (row['Estoque Inicial'] ?? row['Saldo'] ?? row['initialStock']) as string | number,
-              0
-            ),
-            location: String(row['Localização'] || row['Localizacao'] || row['location'] || '').trim(),
-            defaultSupplier: String(row['Fornecedor Padrão'] || row['Fornecedor'] || row['defaultSupplier'] || '').trim(),
-            unitCost: parseLocaleNumber(
-              (row['Custo Unit. (R$)'] ?? row['Custo Unit.'] ?? row['Custo'] ?? row['unitCost']) as string | number,
-              0
-            ),
-            active: true,
-          };
-        });
-
-        resolve(parsed.filter((p) => Boolean(p.name && p.code)));
+        const result = parseMaterialsFromBuffer(buffer);
+        resolve(result.valid);
       } catch (err) {
         reject(err);
       }

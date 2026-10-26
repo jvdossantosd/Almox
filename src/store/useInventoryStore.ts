@@ -723,7 +723,17 @@ export const useInventoryStore = create<InventoryStoreState>()(
         }
         return state;
       },
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          return window.localStorage;
+        }
+        const memoryMap = new Map<string, string>();
+        return {
+          getItem: (key: string) => memoryMap.get(key) ?? null,
+          setItem: (key: string, value: string) => { memoryMap.set(key, value); },
+          removeItem: (key: string) => { memoryMap.delete(key); },
+        };
+      }),
     }
   )
 );
