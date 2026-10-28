@@ -1,6 +1,6 @@
 import React from 'react';
 import { StockStatus, PurchaseStatus, PurchasePriority } from '../../types';
-import { LucideIcon, AlertCircle, AlertTriangle, CheckCircle2, XCircle, Clock, ShoppingBag, Truck } from 'lucide-react';
+import { Icon } from './Icon';
 
 interface StatusBadgeProps {
   status: StockStatus;
@@ -9,137 +9,137 @@ interface StatusBadgeProps {
 
 export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'md' }) => {
   const sizeClasses = {
-    sm: 'text-xs px-2 py-0.5 gap-1',
-    md: 'text-xs font-semibold px-2.5 py-1 gap-1.5',
-    lg: 'text-sm font-semibold px-3 py-1.5 gap-2',
+    sm: 'text-[10px] px-2 py-0.5 gap-1 border',
+    md: 'text-xs font-mono font-bold px-2.5 py-0.5 gap-1.5 border-2',
+    lg: 'text-sm font-mono font-bold px-3.5 py-1 gap-2 border-2',
   }[size];
 
-  const iconSizes = {
-    sm: 12,
-    md: 14,
-    lg: 16,
-  }[size];
+  const iconSize = size === 'sm' ? 'xs' : size === 'lg' ? 'md' : 'sm';
+  const normalized = (status || '').toUpperCase();
 
-  switch (status) {
-    case 'Zerado':
-      return (
-        <span
-          className={`inline-flex items-center rounded-full bg-red-950/10 text-sige-zero border border-red-900/30 ${sizeClasses}`}
-          title="Estoque totalmente zerado! Reposição emergencial requerida."
-        >
-          <XCircle size={iconSizes} className="text-sige-zero" />
-          <span>Zerado</span>
-        </span>
-      );
-    case 'Crítico':
-      return (
-        <span
-          className={`inline-flex items-center rounded-full bg-red-100 text-sige-critical border border-red-300 ${sizeClasses}`}
-          title="Estoque crítico (saldo menor que a metade do mínimo)"
-        >
-          <AlertCircle size={iconSizes} className="text-sige-critical" />
-          <span>Crítico</span>
-        </span>
-      );
-    case 'Baixo':
-      return (
-        <span
-          className={`inline-flex items-center rounded-full bg-amber-100 text-amber-800 border border-amber-300 ${sizeClasses}`}
-          title="Estoque baixo (saldo menor ou igual ao mínimo)"
-        >
-          <AlertTriangle size={iconSizes} className="text-amber-600" />
-          <span>Baixo</span>
-        </span>
-      );
-    case 'OK':
-    default:
-      return (
-        <span
-          className={`inline-flex items-center rounded-full bg-green-100 text-green-800 border border-green-300 ${sizeClasses}`}
-          title="Estoque em nível adequado"
-        >
-          <CheckCircle2 size={iconSizes} className="text-green-600" />
-          <span>OK</span>
-        </span>
-      );
+  if (normalized.includes('ZERADO')) {
+    return (
+      <span
+        className={`inline-flex items-center rounded-almox-sm hazard-stripes text-white font-mono font-bold border-almox-tinta uppercase tracking-wider shadow-sm ${sizeClasses}`}
+        title="Estoque zerado! Reposição emergencial requerida."
+      >
+        <Icon name="warning-octagon" size={iconSize} className="text-almox-sinal" />
+        <span>ZERADO</span>
+      </span>
+    );
   }
-};
 
-export const PurchaseStatusBadge: React.FC<{ status: PurchaseStatus }> = ({ status }) => {
-  const styles: Record<
-    PurchaseStatus,
-    { bg: string; text: string; border: string; icon: LucideIcon }
-  > = {
-    Rascunho: {
-      bg: 'bg-gray-100',
-      text: 'text-gray-700',
-      border: 'border-gray-300',
-      icon: Clock,
-    },
-    Enviada: {
-      bg: 'bg-blue-100',
-      text: 'text-blue-800',
-      border: 'border-blue-300',
-      icon: Clock,
-    },
-    Aprovada: {
-      bg: 'bg-purple-100',
-      text: 'text-purple-800',
-      border: 'border-purple-300',
-      icon: CheckCircle2,
-    },
-    Comprada: {
-      bg: 'bg-indigo-100',
-      text: 'text-indigo-800',
-      border: 'border-indigo-300',
-      icon: ShoppingBag,
-    },
-    Recebida: {
-      bg: 'bg-green-100',
-      text: 'text-green-800',
-      border: 'border-green-300',
-      icon: Truck,
-    },
-    Cancelada: {
-      bg: 'bg-red-100',
-      text: 'text-red-800',
-      border: 'border-red-300',
-      icon: XCircle,
-    },
-  };
+  if (normalized.includes('CRÍTICO') || normalized.includes('CRITICO')) {
+    return (
+      <span
+        className={`inline-flex items-center rounded-almox-sm bg-[#D13B2E]/10 text-almox-critico font-mono font-bold border-almox-critico uppercase tracking-wider ${sizeClasses}`}
+        title="Estoque crítico (saldo menor ou igual à metade do mínimo)"
+      >
+        <Icon name="warning" size={iconSize} className="text-almox-critico" />
+        <span>CRÍTICO</span>
+      </span>
+    );
+  }
 
-  const config = styles[status] || styles.Rascunho;
-  const Icon = config.icon;
+  if (normalized.includes('BAIXO')) {
+    return (
+      <span
+        className={`inline-flex items-center rounded-almox-sm bg-[#E08A00]/10 text-almox-baixo font-mono font-bold border-almox-baixo uppercase tracking-wider ${sizeClasses}`}
+        title="Estoque baixo (saldo menor ou igual ao mínimo)"
+      >
+        <Icon name="warning-circle" size={iconSize} className="text-almox-baixo" />
+        <span>BAIXO</span>
+      </span>
+    );
+  }
 
   return (
     <span
-      className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold gap-1.5 border ${config.bg} ${config.text} ${config.border}`}
+      className={`inline-flex items-center rounded-almox-sm bg-[#2F7D4F]/10 text-almox-ok font-mono font-bold border-almox-ok uppercase tracking-wider ${sizeClasses}`}
+      title="Estoque regular (acima do mínimo)"
     >
-      <Icon size={13} />
+      <Icon name="check-circle" size={iconSize} className="text-almox-ok" />
+      <span>OK</span>
+    </span>
+  );
+};
+
+export const PurchaseStatusBadge: React.FC<{ status: PurchaseStatus; size?: 'sm' | 'md' }> = ({
+  status,
+  size = 'md',
+}) => {
+  const sizeClasses = size === 'sm' ? 'text-[10px] px-1.5 py-0.5' : 'text-xs px-2.5 py-0.5';
+
+  const config: Record<PurchaseStatus, { border: string; text: string; bg: string; icon: 'clock' | 'cart' | 'check-circle' | 'close' | 'file' }> = {
+    Rascunho: {
+      border: 'border-almox-linha',
+      text: 'text-almox-aco',
+      bg: 'bg-almox-papel-3',
+      icon: 'file',
+    },
+    Enviada: {
+      border: 'border-almox-saida',
+      text: 'text-almox-saida',
+      bg: 'bg-[#3F5E8C]/10',
+      icon: 'clock',
+    },
+    Aprovada: {
+      border: 'border-almox-sinal',
+      text: 'text-almox-tinta',
+      bg: 'bg-almox-sinal/30',
+      icon: 'check-circle',
+    },
+    Comprada: {
+      border: 'border-almox-tinta',
+      text: 'text-almox-tinta',
+      bg: 'bg-almox-papel-2',
+      icon: 'cart',
+    },
+    Recebida: {
+      border: 'border-almox-ok',
+      text: 'text-almox-ok',
+      bg: 'bg-[#2F7D4F]/15',
+      icon: 'check-circle',
+    },
+    Cancelada: {
+      border: 'border-almox-critico',
+      text: 'text-almox-critico',
+      bg: 'bg-[#D13B2E]/10',
+      icon: 'close',
+    },
+  };
+
+  const current = config[status] || config.Rascunho;
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 font-mono font-bold uppercase tracking-wider rounded-almox-sm border-2 ${current.border} ${current.text} ${current.bg} ${sizeClasses} select-none`}
+    >
+      <Icon name={current.icon} size="xs" />
       <span>{status}</span>
     </span>
   );
 };
 
-export const PriorityBadge: React.FC<{ priority: PurchasePriority }> = ({ priority }) => {
+export const PurchasePriorityBadge: React.FC<{ priority: PurchasePriority }> = ({ priority }) => {
   switch (priority) {
     case 'Urgente':
       return (
-        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-red-100 text-red-700 border border-red-200">
-          Urgente
+        <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 bg-almox-critico text-white border border-almox-tinta rounded-almox-sm">
+          <Icon name="warning" size="xs" />
+          <span>URGENTE</span>
         </span>
       );
     case 'Normal':
       return (
-        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200">
-          Normal
+        <span className="inline-flex items-center text-[10px] font-mono font-semibold uppercase tracking-wider px-2 py-0.5 bg-almox-papel-3 text-almox-tinta border border-almox-linha rounded-almox-sm">
+          NORMAL
         </span>
       );
     case 'Baixa':
-    default:
       return (
-        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600 border border-gray-200">
-          Baixa
+        <span className="inline-flex items-center text-[10px] font-mono text-almox-aco uppercase tracking-wider px-2 py-0.5 border border-almox-linha rounded-almox-sm">
+          BAIXA
         </span>
       );
   }

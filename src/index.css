@@ -2,59 +2,145 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  /* Paleta Almoxarifado Industrial (Tema Dia) */
+  --almox-papel: #F1EEE6;
+  --almox-papel-2: #FBFAF6;
+  --almox-papel-3: #E8E4D9;
+  --almox-tinta: #181714;
+  --almox-aco: #66645C;
+  --almox-linha: #D8D3C6;
+  --almox-sinal: #FFD21F;
+
+  /* Status */
+  --almox-status-ok: #2F7D4F;
+  --almox-status-baixo: #E08A00;
+  --almox-status-critico: #D13B2E;
+
+  /* Fluxos Contábeis & Gráficos */
+  --almox-entrada: #2F7D4F;
+  --almox-saida: #3F5E8C;
+}
+
+.dark {
+  /* Tema Noite */
+  --almox-papel: #141311;
+  --almox-papel-2: #1E1D1A;
+  --almox-papel-3: #282622;
+  --almox-tinta: #F1EEE6;
+  --almox-aco: #A39F93;
+  --almox-linha: #34322C;
+  --almox-sinal: #FFD21F;
+
+  --almox-status-ok: #42A86A;
+  --almox-status-baixo: #F5A31A;
+  --almox-status-critico: #E85346;
+  --almox-entrada: #42A86A;
+  --almox-saida: #5B82BA;
+}
+
 @layer base {
   body {
-    @apply bg-[#F5F5FA] text-[#1F2937] font-sans antialiased min-h-screen selection:bg-purple-200 selection:text-purple-900;
+    background-color: var(--almox-papel);
+    color: var(--almox-tinta);
+    font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    selection-background-color: var(--almox-sinal);
+    selection-color: var(--almox-tinta);
   }
 
-  /* Alinhamento numérico tabular global em tabelas para evitar saltos visuais */
+  /* Alinhamento contábil e números tabulares */
   table {
     font-variant-numeric: tabular-nums;
   }
 
-  /* Foco visível acessível para navegação por teclado */
+  /* Foco visível acessível com amarelo sinalização */
   :focus-visible {
-    @apply outline-none ring-2 ring-purple-600 ring-offset-1;
+    outline: 2px solid var(--almox-sinal);
+    outline-offset: 2px;
   }
 
-  /* Scrollbars suaves */
+  /* Scrollbars industriais */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: #F1F5F9;
+    background: var(--almox-papel-3);
   }
   ::-webkit-scrollbar-thumb {
-    background: #CBD5E1;
-    border-radius: 9999px;
+    background: var(--almox-aco);
+    border-radius: 2px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #94A3B8;
+    background: var(--almox-tinta);
   }
 }
 
-/* Suporte para preferência do sistema por redução de movimento */
+/* Listras diagonais de perigo para status Zerado */
+.hazard-stripes {
+  background: repeating-linear-gradient(
+    -45deg,
+    #181714,
+    #181714 6px,
+    #FFD21F 6px,
+    #FFD21F 12px
+  );
+}
+
+/* Efeito mecânico de carimbo oficial */
+.stamp-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-transform: uppercase;
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  border: 2px solid currentColor;
+  box-shadow: inset 0 0 0 1px currentColor;
+  padding: 2px 8px;
+  letter-spacing: 0.05em;
+  line-height: 1.1;
+}
+
+/* Botão físico com clique mecânico e deslocamento */
+.btn-physical {
+  position: relative;
+  box-shadow: 3px 3px 0 var(--almox-tinta);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.btn-physical:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--almox-tinta);
+}
+.btn-physical:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--almox-tinta);
+}
+
+/* Respeito a prefers-reduced-motion */
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+    transform: none !important;
   }
 }
 
-/* Regras de Impressão A4 Profissional */
+/* Impressão técnica A4 */
 @media print {
   @page {
     size: A4 portrait;
-    margin: 10mm 12mm;
+    margin: 8mm 10mm;
   }
 
   body {
     background: white !important;
     color: black !important;
-    font-size: 10pt;
+    font-size: 9pt;
   }
 
   header, aside, nav, .print\:hidden, button, select, input[type="file"] {
@@ -83,8 +169,8 @@
   }
 
   th, td {
-    border: 1px solid #D1D5DB !important;
-    padding: 5px 7px !important;
+    border: 1px solid #181714 !important;
+    padding: 4px 6px !important;
     color: black !important;
   }
 }

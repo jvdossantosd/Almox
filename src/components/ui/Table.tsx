@@ -3,10 +3,10 @@ import { cn } from '../../lib/utils';
 
 export const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
   ({ className, ...props }, ref) => (
-    <div className="w-full overflow-x-auto">
+    <div className="w-full overflow-x-auto border border-almox-linha rounded-almox bg-almox-papel-2">
       <table
         ref={ref}
-        className={cn('w-full caption-bottom text-sm border-collapse', className)}
+        className={cn('w-full caption-bottom text-sm border-collapse font-sans', className)}
         {...props}
       />
     </div>
@@ -16,14 +16,14 @@ Table.displayName = 'Table';
 
 export const TableHeader = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
   ({ className, ...props }, ref) => (
-    <thead ref={ref} className={cn('bg-gray-50/80 border-b border-gray-200 text-gray-600', className)} {...props} />
+    <thead ref={ref} className={cn('bg-almox-tinta text-almox-papel border-b border-almox-tinta sticky top-0 z-10', className)} {...props} />
   )
 );
 TableHeader.displayName = 'TableHeader';
 
 export const TableBody = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
   ({ className, ...props }, ref) => (
-    <tbody ref={ref} className={cn('divide-y divide-gray-100 bg-white', className)} {...props} />
+    <tbody ref={ref} className={cn('divide-y divide-almox-linha bg-almox-papel-2', className)} {...props} />
   )
 );
 TableBody.displayName = 'TableBody';
@@ -33,7 +33,7 @@ export const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttribut
     <tr
       ref={ref}
       className={cn(
-        'transition-colors hover:bg-gray-50/70 data-[state=selected]:bg-purple-50',
+        'transition-colors hover:bg-almox-papel-3/70 data-[state=selected]:bg-almox-sinal/20',
         className
       )}
       {...props}
@@ -47,7 +47,7 @@ export const TableHead = React.forwardRef<HTMLTableCellElement, React.ThHTMLAttr
     <th
       ref={ref}
       className={cn(
-        'h-10 px-4 text-left align-middle font-semibold text-xs text-gray-500 uppercase tracking-wider',
+        'h-9 px-3 text-left align-middle font-condensed font-bold text-xs text-almox-papel uppercase tracking-wider select-none',
         className
       )}
       {...props}
@@ -60,7 +60,7 @@ export const TableCell = React.forwardRef<HTMLTableCellElement, React.TdHTMLAttr
   ({ className, ...props }, ref) => (
     <td
       ref={ref}
-      className={cn('px-4 py-3 align-middle text-sm text-gray-700', className)}
+      className={cn('px-3 py-2 align-middle text-almox-tinta text-sm', className)}
       {...props}
     />
   )

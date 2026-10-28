@@ -21,9 +21,9 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
     return (
       <div className="w-full">
         {label && (
-          <label htmlFor={selectId} className="block text-xs font-semibold text-gray-700 mb-1">
+          <label htmlFor={selectId} className="block font-condensed uppercase tracking-wider text-xs font-bold text-almox-tinta mb-1 select-none">
             {label}
-            {required && <span className="text-red-500 ml-0.5">*</span>}
+            {required && <span className="text-almox-critico ml-0.5">*</span>}
           </label>
         )}
         <select
@@ -31,27 +31,25 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
           id={selectId}
           required={required}
           className={cn(
-            'block w-full rounded-lg border text-sm transition-colors py-2 px-3',
-            'text-gray-900 bg-white',
-            'focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-purple-600',
-            'disabled:bg-gray-50 disabled:text-gray-500 disabled:border-gray-200 disabled:cursor-not-allowed',
-            error
-              ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-              : 'border-gray-300 hover:border-gray-400',
+            'block w-full rounded-almox border text-sm transition-colors py-2 px-3',
+            'text-almox-tinta bg-almox-papel-2 border-almox-linha hover:border-almox-tinta',
+            'focus:outline-none focus:ring-2 focus:ring-almox-sinal focus:border-almox-tinta',
+            'disabled:bg-almox-papel-3 disabled:text-almox-aco disabled:border-almox-linha disabled:cursor-not-allowed',
+            error ? 'border-almox-critico focus:border-almox-critico focus:ring-almox-critico/40' : '',
             className
           )}
           {...props}
         >
           {options
             ? options.map((opt) => (
-                <option key={opt.value} value={opt.value} disabled={opt.disabled}>
+                <option key={opt.value} value={opt.value} disabled={opt.disabled} className="bg-almox-papel-2 text-almox-tinta">
                   {opt.label}
                 </option>
               ))
             : children}
         </select>
-        {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
-        {!error && helperText && <p className="mt-1 text-xs text-gray-500">{helperText}</p>}
+        {error && <p className="mt-1 text-xs font-mono text-almox-critico">{error}</p>}
+        {helperText && !error && <p className="mt-1 text-xs text-almox-aco">{helperText}</p>}
       </div>
     );
   }

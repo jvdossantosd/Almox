@@ -1,11 +1,12 @@
 import React from 'react';
 import { cn } from '../../lib/utils';
+import { Icon, IconName } from '../common/Icon';
 
 export interface TabItem {
   id: string;
   label: string;
   count?: number;
-  icon?: React.ComponentType<{ className?: string }>;
+  icon?: IconName | React.ComponentType<{ className?: string }>;
 }
 
 export interface TabsProps {
@@ -17,33 +18,41 @@ export interface TabsProps {
 
 export const Tabs: React.FC<TabsProps> = ({ tabs, activeTab, onChange, className }) => {
   return (
-    <div className={cn('border-b border-gray-200', className)}>
-      <nav className="-mb-px flex space-x-4 overflow-x-auto" aria-label="Tabs">
+    <div className={cn('border-b-2 border-almox-linha', className)}>
+      <nav className="-mb-[2px] flex space-x-2 overflow-x-auto select-none" aria-label="Abas">
         {tabs.map((tab) => {
           const isActive = tab.id === activeTab;
-          const Icon = tab.icon;
+
+          const renderIcon = () => {
+            if (!tab.icon) return null;
+            if (typeof tab.icon === 'string') {
+              return <Icon name={tab.icon as IconName} size="sm" className={isActive ? 'text-almox-tinta' : 'text-almox-aco'} />;
+            }
+            const CustomIcon = tab.icon;
+            return <CustomIcon className={cn('w-4 h-4', isActive ? 'text-almox-tinta' : 'text-almox-aco')} />;
+          };
 
           return (
             <button
               key={tab.id}
               onClick={() => onChange(tab.id)}
               className={cn(
-                'whitespace-nowrap py-3 px-3 border-b-2 font-medium text-sm transition-colors flex items-center gap-2',
+                'whitespace-nowrap py-2.5 px-4 border-b-3 font-condensed uppercase text-sm tracking-wider transition-all duration-150 flex items-center gap-2',
                 isActive
-                  ? 'border-purple-600 text-purple-600 font-semibold'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  ? 'border-almox-sinal text-almox-tinta font-bold bg-almox-papel-2 shadow-sm rounded-t-almox'
+                  : 'border-transparent text-almox-aco hover:text-almox-tinta hover:bg-almox-papel-3/50'
               )}
               aria-current={isActive ? 'page' : undefined}
             >
-              {Icon && <Icon className={cn('w-4 h-4', isActive ? 'text-purple-600' : 'text-gray-400')} />}
+              {renderIcon()}
               <span>{tab.label}</span>
               {typeof tab.count === 'number' && (
                 <span
                   className={cn(
-                    'ml-1 rounded-full px-2 py-0.5 text-xs font-semibold',
+                    'ml-1 font-mono text-[10px] px-1.5 py-0.2 rounded-[1px] border',
                     isActive
-                      ? 'bg-purple-100 text-purple-700'
-                      : 'bg-gray-100 text-gray-600'
+                      ? 'bg-almox-sinal text-almox-tinta border-almox-tinta font-bold'
+                      : 'bg-almox-papel-3 text-almox-aco border-almox-linha'
                   )}
                 >
                   {tab.count}

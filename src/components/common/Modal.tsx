@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { X } from 'lucide-react';
+import { Icon } from './Icon';
 
 interface ModalProps {
   isOpen: boolean;
@@ -43,30 +43,34 @@ export const Modal: React.FC<ModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity animate-in fade-in duration-150 print:hidden"
+      className="fixed inset-0 z-50 overflow-y-auto bg-black/60 flex items-center justify-center p-4 print:hidden animate-in fade-in duration-150"
       onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidthClass} bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden transform transition-all animate-in zoom-in-95 duration-150`}
+        className={`w-full ${maxWidthClass} bg-almox-papel-2 rounded-almox border-2 border-almox-tinta shadow-hard-lg overflow-hidden transform transition-all duration-150`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Cabeçalho */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/70">
-          <div>
-            <h3 className="text-lg font-semibold text-gray-900 font-display">{title}</h3>
-            {subtitle && <p className="text-xs text-gray-500 mt-0.5">{subtitle}</p>}
+        {/* Cabeçalho Técnico do Modal */}
+        <div className="flex items-center justify-between px-5 py-3.5 border-b-2 border-almox-tinta bg-almox-papel-3 select-none">
+          <div className="flex flex-col">
+            <h3 className="font-condensed font-bold text-lg sm:text-xl text-almox-tinta uppercase tracking-wider">
+              {title}
+            </h3>
+            {subtitle && (
+              <p className="font-mono text-xs text-almox-aco mt-0.5">{subtitle}</p>
+            )}
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-200/60 transition-colors"
+            className="w-8 h-8 rounded-almox-sm border-2 border-almox-tinta bg-almox-papel-2 hover:bg-almox-sinal text-almox-tinta flex items-center justify-center transition-colors shadow-hard-sm active:translate-x-[1px] active:translate-y-[1px]"
             title="Fechar (Esc)"
           >
-            <X size={20} />
+            <Icon name="close" size="sm" />
           </button>
         </div>
 
         {/* Conteúdo */}
-        <div className="p-6 max-h-[80vh] overflow-y-auto">{children}</div>
+        <div className="p-5 max-h-[80vh] overflow-y-auto">{children}</div>
       </div>
     </div>
   );
