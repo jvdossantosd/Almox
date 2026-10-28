@@ -4,7 +4,8 @@ import { useInventoryStore, useComputedMaterials } from '../../store/useInventor
 import { MovementType } from '../../types';
 import { allowsDecimals, roundPrecision } from '../../lib/calculations';
 import { parseLocaleNumber } from '../../lib/formatters';
-import { ArrowDownLeft, ArrowUpRight, AlertCircle, CheckCircle2, Barcode } from 'lucide-react';
+import { Icon } from '../common/Icon';
+import { Button } from '../ui/Button';
 
 interface QuickMovementModalProps {
   isOpen: boolean;
@@ -157,49 +158,49 @@ export const QuickMovementModal: React.FC<QuickMovementModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={type === 'IN' ? 'Nova Entrada de Material' : 'Nova Saída de Material'}
-      subtitle="O saldo será atualizado imediatamente no sistema"
+      title={type === 'IN' ? 'REGISTRAR ENTRADA DE MATERIAL' : 'REGISTRAR SAÍDA DE MATERIAL'}
+      subtitle="O saldo será recalculado e atualizado imediatamente no sistema"
       maxWidth="lg"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Alternador de Tipo (Entrada / Saída) */}
-        <div className="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-xl">
+        {/* Alternador Mecânico de Tipo (Entrada / Saída) */}
+        <div className="grid grid-cols-2 gap-2 p-1 bg-almox-papel-3 border border-almox-linha rounded-almox select-none">
           <button
             type="button"
             onClick={() => setType('IN')}
-            className={`flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-semibold transition-all ${
+            className={`flex items-center justify-center gap-2 py-2 rounded-almox-sm text-xs font-condensed font-bold uppercase tracking-wider transition-all border ${
               type === 'IN'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-gray-600 hover:text-gray-900'
+                ? 'bg-almox-ok text-white border-almox-tinta shadow-hard-sm'
+                : 'text-almox-aco hover:text-almox-tinta border-transparent'
             }`}
           >
-            <ArrowDownLeft size={16} />
-            Entrada
+            <Icon name="arrow-down" size="xs" />
+            <span>Entrada (+)</span>
           </button>
           <button
             type="button"
             onClick={() => setType('OUT')}
-            className={`flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-semibold transition-all ${
+            className={`flex items-center justify-center gap-2 py-2 rounded-almox-sm text-xs font-condensed font-bold uppercase tracking-wider transition-all border ${
               type === 'OUT'
-                ? 'bg-amber-600 text-white shadow-sm'
-                : 'text-gray-600 hover:text-gray-900'
+                ? 'bg-almox-saida text-white border-almox-tinta shadow-hard-sm'
+                : 'text-almox-aco hover:text-almox-tinta border-transparent'
             }`}
           >
-            <ArrowUpRight size={16} />
-            Saída
+            <Icon name="arrow-up" size="xs" />
+            <span>Saída (-)</span>
           </button>
         </div>
 
         {errorMsg && (
-          <div className="flex items-center gap-2 p-3 text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-xl">
-            <AlertCircle size={16} className="shrink-0 text-rose-600" />
+          <div className="flex items-center gap-2 p-3 text-xs font-mono text-almox-critico bg-almox-critico/10 border-2 border-almox-critico rounded-almox">
+            <Icon name="warning-octagon" size="sm" className="shrink-0" />
             <span>{errorMsg}</span>
           </div>
         )}
 
-        {/* Entrada com Leitor de Código de Barras */}
-        <div className="bg-purple-50/70 p-2.5 rounded-xl border border-purple-200/80 flex items-center gap-2">
-          <Barcode size={18} className="text-purple-700 shrink-0" />
+        {/* Leitor de Código de Barras */}
+        <div className="bg-almox-papel p-2.5 rounded-almox border border-almox-linha flex items-center gap-2">
+          <Icon name="barcode" size="sm" className="text-almox-tinta shrink-0" />
           <input
             ref={barcodeInputRef}
             type="text"
@@ -212,19 +213,19 @@ export const QuickMovementModal: React.FC<QuickMovementModalProps> = ({
               }
             }}
             placeholder="Leitor de código de barras (bipar código ou teclar Enter)..."
-            className="w-full text-xs font-mono bg-white px-2.5 py-1.5 rounded-lg border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-600"
+            className="w-full text-xs font-mono bg-almox-papel-2 px-2.5 py-1.5 rounded-almox-sm border border-almox-linha focus:outline-none focus:ring-2 focus:ring-almox-sinal focus:border-almox-tinta text-almox-tinta"
           />
         </div>
 
         {/* Seleção do Material */}
         <div>
-          <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
-            Material *
+          <label className="block text-xs font-condensed font-bold uppercase tracking-wider text-almox-tinta mb-1">
+            Material do Almoxarifado *
           </label>
           <select
             value={materialId}
             onChange={(e) => setMaterialId(e.target.value)}
-            className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 font-medium"
+            className="w-full px-3 py-2 bg-almox-papel-2 border border-almox-linha hover:border-almox-tinta rounded-almox text-sm text-almox-tinta focus:ring-2 focus:ring-almox-sinal focus:border-almox-tinta font-medium"
             required
           >
             {materials
@@ -240,7 +241,7 @@ export const QuickMovementModal: React.FC<QuickMovementModalProps> = ({
         {/* Quantidade e Saldo Projetado */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
           <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-condensed font-bold uppercase tracking-wider text-almox-tinta mb-1">
               Quantidade ({selectedMaterial?.unit || 'un'}) *
             </label>
             <input
@@ -250,25 +251,27 @@ export const QuickMovementModal: React.FC<QuickMovementModalProps> = ({
               value={quantity}
               onChange={(e) => setQuantity(e.target.value)}
               placeholder="Ex: 10 ou 1,5"
-              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 font-bold tabular-nums"
+              className="w-full px-3 py-2 bg-almox-papel-2 border border-almox-linha hover:border-almox-tinta rounded-almox text-sm text-almox-tinta focus:ring-2 focus:ring-almox-sinal focus:border-almox-tinta font-mono font-bold tabular-nums"
               required
             />
           </div>
 
-          <div className="p-3 bg-purple-50/70 border border-purple-100 rounded-xl">
-            <span className="text-[11px] text-gray-500 block">Saldo Atual vs Projetado:</span>
-            <div className="flex items-center justify-between mt-0.5">
-              <span className="text-sm font-semibold text-gray-700 tabular-nums">
+          <div className="p-2.5 bg-almox-papel-3 border border-almox-linha rounded-almox">
+            <span className="text-[10px] font-mono uppercase text-almox-aco block">
+              Saldo Atual → Projetado:
+            </span>
+            <div className="flex items-center justify-between mt-1">
+              <span className="text-xs font-mono font-bold text-almox-aco tabular-nums">
                 {currentStock} {selectedMaterial?.unit}
               </span>
-              <span className="text-gray-400">→</span>
+              <span className="text-almox-aco font-mono">→</span>
               <span
-                className={`text-sm font-bold tabular-nums ${
+                className={`text-sm font-mono font-black tabular-nums ${
                   projectedStock < 0
-                    ? 'text-rose-600'
+                    ? 'text-almox-critico'
                     : type === 'IN'
-                    ? 'text-emerald-700'
-                    : 'text-purple-900'
+                    ? 'text-almox-ok'
+                    : 'text-almox-saida'
                 }`}
               >
                 {projectedStock} {selectedMaterial?.unit}
@@ -280,7 +283,7 @@ export const QuickMovementModal: React.FC<QuickMovementModalProps> = ({
         {/* Documento e Contraparte */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-condensed font-bold uppercase tracking-wider text-almox-tinta mb-1">
               {type === 'IN' ? 'Nota Fiscal (NF)' : 'Nº da Requisição'}
             </label>
             <input
@@ -288,12 +291,12 @@ export const QuickMovementModal: React.FC<QuickMovementModalProps> = ({
               value={document}
               onChange={(e) => setDocument(e.target.value)}
               placeholder={type === 'IN' ? 'Ex: NF-10450' : 'Ex: REQ-089'}
-              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 font-mono"
+              className="w-full px-3 py-2 bg-almox-papel-2 border border-almox-linha hover:border-almox-tinta rounded-almox text-sm text-almox-tinta focus:ring-2 focus:ring-almox-sinal focus:border-almox-tinta font-mono"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-condensed font-bold uppercase tracking-wider text-almox-tinta mb-1">
               {type === 'IN' ? 'Fornecedor' : 'Setor de Destino'}
             </label>
             <input
@@ -301,7 +304,7 @@ export const QuickMovementModal: React.FC<QuickMovementModalProps> = ({
               value={counterparty}
               onChange={(e) => setCounterparty(e.target.value)}
               placeholder={type === 'IN' ? 'Ex: Global Tech' : 'Ex: Produção / Manutenção'}
-              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500"
+              className="w-full px-3 py-2 bg-almox-papel-2 border border-almox-linha hover:border-almox-tinta rounded-almox text-sm text-almox-tinta focus:ring-2 focus:ring-almox-sinal focus:border-almox-tinta"
             />
           </div>
         </div>
@@ -309,19 +312,19 @@ export const QuickMovementModal: React.FC<QuickMovementModalProps> = ({
         {/* Responsável e Observações */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-condensed font-bold uppercase tracking-wider text-almox-tinta mb-1">
               Responsável
             </label>
             <input
               type="text"
               value={responsible}
               onChange={(e) => setResponsible(e.target.value)}
-              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500"
+              className="w-full px-3 py-2 bg-almox-papel-2 border border-almox-linha hover:border-almox-tinta rounded-almox text-sm text-almox-tinta focus:ring-2 focus:ring-almox-sinal focus:border-almox-tinta"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-condensed font-bold uppercase tracking-wider text-almox-tinta mb-1">
               Observações
             </label>
             <input
@@ -329,39 +332,32 @@ export const QuickMovementModal: React.FC<QuickMovementModalProps> = ({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Opcional..."
-              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500"
+              className="w-full px-3 py-2 bg-almox-papel-2 border border-almox-linha hover:border-almox-tinta rounded-almox text-sm text-almox-tinta focus:ring-2 focus:ring-almox-sinal focus:border-almox-tinta"
             />
           </div>
         </div>
 
         {/* Rodapé */}
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
-          <button
+        <div className="flex items-center justify-end gap-3 pt-4 border-t border-almox-linha">
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={onClose}
             disabled={isSubmitting}
-            className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors disabled:opacity-50"
           >
             Cancelar
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
+            variant={type === 'IN' ? 'primary' : 'secondary'}
+            size="sm"
+            icon={type === 'IN' ? 'arrow-down' : 'arrow-up'}
             disabled={isSubmitting || isExitBlocked}
-            className={`flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white rounded-xl shadow-md transition-colors disabled:opacity-50 ${
-              type === 'IN'
-                ? 'bg-emerald-600 hover:bg-emerald-700'
-                : 'bg-amber-600 hover:bg-amber-700'
-            }`}
+            isLoading={isSubmitting}
           >
-            <CheckCircle2 size={16} />
-            <span>
-              {isSubmitting
-                ? 'Lançando...'
-                : type === 'IN'
-                ? 'Confirmar Entrada'
-                : 'Confirmar Saída'}
-            </span>
-          </button>
+            {type === 'IN' ? 'Confirmar Entrada' : 'Confirmar Saída'}
+          </Button>
         </div>
       </form>
     </Modal>

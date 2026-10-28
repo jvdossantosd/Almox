@@ -144,3 +144,5 @@ export const PurchasePriorityBadge: React.FC<{ priority: PurchasePriority }> = (
       );
   }
 };
+
+export { PurchasePriorityBadge as PriorityBadge };

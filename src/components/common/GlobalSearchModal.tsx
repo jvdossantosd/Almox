@@ -4,20 +4,7 @@ import { useInventoryStore, useComputedMaterials } from '../../store/useInventor
 import { useLayoutContext } from '../layout/Layout';
 import { formatNumber, formatDate } from '../../lib/formatters';
 import { StatusBadge } from './StatusBadge';
-import {
-  Search,
-  Package,
-  ArrowDownLeft,
-  ArrowUpRight,
-  ShoppingCart,
-  FileText,
-  Sliders,
-  CornerDownLeft,
-  X,
-  Plus,
-  ClipboardCheck,
-  TrendingUp,
-} from 'lucide-react';
+import { Icon, IconName } from './Icon';
 
 export const GlobalSearchModal: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -60,104 +47,98 @@ export const GlobalSearchModal: React.FC = () => {
     }
   }, [isOpen]);
 
-  // Ações de navegação do sistema
-  const quickActions = useMemo(() => [
-    {
-      id: 'action-in',
-      title: 'Lançar Entrada de Material',
-      subtitle: 'Registrar recebimento ou compra',
-      icon: ArrowDownLeft,
-      color: 'text-emerald-600 bg-emerald-50',
-      action: () => openQuickMovement('IN'),
-    },
-    {
-      id: 'action-out',
-      title: 'Lançar Saída de Material',
-      subtitle: 'Registrar requisição de consumo ou obra',
-      icon: ArrowUpRight,
-      color: 'text-amber-600 bg-amber-50',
-      action: () => openQuickMovement('OUT'),
-    },
-    {
-      id: 'action-replenish',
-      title: 'Painel de Reposição',
-      subtitle: 'Ver materiais abaixo do mínimo e compras sugeridas',
-      icon: ShoppingCart,
-      color: 'text-purple-600 bg-purple-50',
-      action: () => navigate('/reposicao'),
-    },
-    {
-      id: 'action-inventory',
-      title: 'Contagem de Inventário Físico',
-      subtitle: 'Confrontar contagem na prateleira com saldo do sistema',
-      icon: ClipboardCheck,
-      color: 'text-blue-600 bg-blue-50',
-      action: () => navigate('/estoque'),
-    },
-    {
-      id: 'action-new-mat',
-      title: 'Cadastrar Novo Material',
-      subtitle: 'Adicionar item ao catálogo',
-      icon: Plus,
-      color: 'text-indigo-600 bg-indigo-50',
-      action: () => navigate('/estoque'),
-    },
-    {
-      id: 'action-purchases',
-      title: 'Solicitações de Compra',
-      subtitle: 'Gerenciar cotações e pedidos de compra',
-      icon: FileText,
-      color: 'text-rose-600 bg-rose-50',
-      action: () => navigate('/compras'),
-    },
-    {
-      id: 'action-reports',
-      title: 'Relatórios de Estoque (Posição em R$, ABC, Parados)',
-      subtitle: 'Visão executiva, Curva ABC de Pareto e itens sem giro',
-      icon: TrendingUp,
-      color: 'text-emerald-700 bg-emerald-50',
-      action: () => navigate('/relatorios'),
-    },
-    {
-      id: 'action-settings',
-      title: 'Configurações do Sistema',
-      subtitle: 'Empresa, backup e parâmetros',
-      icon: Sliders,
-      color: 'text-gray-600 bg-gray-50',
-      action: () => navigate('/configuracoes'),
-    },
-  ], [navigate, openQuickMovement]);
+  // Ações de sistema pesquisáveis
+  const systemActions = useMemo(() => {
+    return [
+      {
+        id: 'act-new-entry',
+        title: 'Registrar Entrada de Material',
+        subtitle: 'Lançamento com nota fiscal ou fornecedor',
+        icon: 'arrow-down' as IconName,
+        color: 'bg-almox-ok text-white',
+        action: () => openQuickMovement('IN'),
+      },
+      {
+        id: 'act-new-exit',
+        title: 'Registrar Saída de Material',
+        subtitle: 'Requisição interna ou consumo de setor',
+        icon: 'arrow-up' as IconName,
+        color: 'bg-almox-saida text-white',
+        action: () => openQuickMovement('OUT'),
+      },
+      {
+        id: 'act-stock-table',
+        title: 'Abrir Planilha de Estoque',
+        subtitle: 'Livro-razão e saldos de todos os itens',
+        icon: 'tray' as IconName,
+        color: 'bg-almox-papel-3 text-almox-tinta',
+        action: () => navigate('/estoque'),
+      },
+      {
+        id: 'act-new-purchase',
+        title: 'Criar Solicitação de Compra',
+        subtitle: 'Emissão oficial de pedido de suprimentos',
+        icon: 'cart' as IconName,
+        color: 'bg-almox-sinal text-almox-tinta',
+        action: () => navigate('/compras'),
+      },
+      {
+        id: 'act-replenishment',
+        title: 'Quadro de Reposição por Prateleiras',
+        subtitle: 'Materiais zerados, críticos e baixos',
+        icon: 'warning' as IconName,
+        color: 'bg-almox-baixo text-white',
+        action: () => navigate('/reposicao'),
+      },
+      {
+        id: 'act-reports',
+        title: 'Relatórios Executivos & Curva ABC',
+        subtitle: 'Posição valorizada e análise Pareto',
+        icon: 'file' as IconName,
+        color: 'bg-almox-tinta text-almox-papel',
+        action: () => navigate('/relatorios'),
+      },
+      {
+        id: 'act-settings',
+        title: 'Parâmetros e Backup do Sistema',
+        subtitle: 'Configurações de galpão e exportação JSON/Excel',
+        icon: 'gear' as IconName,
+        color: 'bg-almox-aco text-white',
+        action: () => navigate('/configuracoes'),
+      },
+    ];
+  }, [navigate, openQuickMovement]);
 
-  // Resultados da busca
+  // Filtro inteligente
   const searchResults = useMemo(() => {
     const q = query.trim().toLowerCase();
 
-    // Se busca vazia, mostra ações rápidas
+    const filteredActions = systemActions.filter(
+      (a) => !q || a.title.toLowerCase().includes(q) || a.subtitle.toLowerCase().includes(q)
+    );
+
     if (!q) {
       return {
-        actions: quickActions,
-        materials: [],
+        actions: filteredActions,
+        materials: materials.filter((m) => m.active).slice(0, 5),
         movements: [],
         purchases: [],
       };
     }
 
-    const matchedActions = quickActions.filter(
-      (a) => a.title.toLowerCase().includes(q) || a.subtitle.toLowerCase().includes(q)
-    );
-
-    const matchedMaterials = materials
-      .filter((m) => m.active)
+    const filteredMaterials = materials
       .filter(
         (m) =>
-          m.name.toLowerCase().includes(q) ||
-          m.code.toLowerCase().includes(q) ||
-          m.category.toLowerCase().includes(q) ||
-          (m.location && m.location.toLowerCase().includes(q))
+          m.active &&
+          (m.name.toLowerCase().includes(q) ||
+            m.code.toLowerCase().includes(q) ||
+            m.category.toLowerCase().includes(q) ||
+            (m.location && m.location.toLowerCase().includes(q)) ||
+            (m.defaultSupplier && m.defaultSupplier.toLowerCase().includes(q)))
       )
-      .slice(0, 6);
+      .slice(0, 8);
 
-    const matchedMovements = movements
+    const filteredMovements = movements
       .filter(
         (mov) =>
           mov.document.toLowerCase().includes(q) ||
@@ -165,65 +146,70 @@ export const GlobalSearchModal: React.FC = () => {
           mov.responsible.toLowerCase().includes(q) ||
           (mov.notes && mov.notes.toLowerCase().includes(q))
       )
-      .slice(0, 4);
+      .slice(0, 5);
 
-    const matchedPurchases = purchases
+    const filteredPurchases = purchases
       .filter(
         (p) =>
           p.number.toLowerCase().includes(q) ||
           p.requester.toLowerCase().includes(q) ||
           p.department.toLowerCase().includes(q) ||
-          (p.suggestedSupplier && p.suggestedSupplier.toLowerCase().includes(q))
+          p.suggestedSupplier.toLowerCase().includes(q) ||
+          p.justification.toLowerCase().includes(q)
       )
-      .slice(0, 4);
+      .slice(0, 5);
 
     return {
-      actions: matchedActions,
-      materials: matchedMaterials,
-      movements: matchedMovements,
-      purchases: matchedPurchases,
+      actions: filteredActions,
+      materials: filteredMaterials,
+      movements: filteredMovements,
+      purchases: filteredPurchases,
     };
-  }, [query, quickActions, materials, movements, purchases]);
+  }, [query, materials, movements, purchases, systemActions]);
 
-  // Lista plana de itens clicáveis para navegação por teclado
+  // Lista linear para navegação por setas do teclado
   const flatItems = useMemo(() => {
-    const list: Array<{ id: string; execute: () => void }> = [];
+    const items: Array<{
+      id: string;
+      type: 'action' | 'material' | 'movement' | 'purchase';
+      execute: () => void;
+    }> = [];
 
-    searchResults.actions.forEach((a) => {
-      list.push({ id: a.id, execute: a.action });
+    searchResults.actions.forEach((act) => {
+      items.push({
+        id: act.id,
+        type: 'action',
+        execute: act.action,
+      });
     });
 
-    searchResults.materials.forEach((m) => {
-      list.push({
-        id: `mat-${m.id}`,
-        execute: () => {
-          navigate(`/movimentacoes?materialId=${m.id}`);
-        },
+    searchResults.materials.forEach((mat) => {
+      items.push({
+        id: `mat-${mat.id}`,
+        type: 'material',
+        execute: () => navigate(`/movimentacoes?materialId=${mat.id}`),
       });
     });
 
     searchResults.movements.forEach((mov) => {
-      list.push({
+      items.push({
         id: `mov-${mov.id}`,
-        execute: () => {
-          navigate(`/movimentacoes?materialId=${mov.materialId}`);
-        },
+        type: 'movement',
+        execute: () => navigate(`/movimentacoes?materialId=${mov.materialId}`),
       });
     });
 
     searchResults.purchases.forEach((p) => {
-      list.push({
+      items.push({
         id: `pur-${p.id}`,
-        execute: () => {
-          navigate('/compras');
-        },
+        type: 'purchase',
+        execute: () => navigate('/compras'),
       });
     });
 
-    return list;
+    return items;
   }, [searchResults, navigate]);
 
-  // Controle de teclado (setas e Enter)
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (flatItems.length === 0) return;
 
@@ -249,17 +235,17 @@ export const GlobalSearchModal: React.FC = () => {
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start justify-center pt-16 sm:pt-24 p-4 transition-all duration-150 animate-in fade-in"
+      className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center pt-16 sm:pt-24 p-4 print:hidden animate-in fade-in duration-150"
       onClick={() => setIsOpen(false)}
     >
       <div
-        className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden transform transition-all duration-150 animate-in zoom-in-95 flex flex-col max-h-[80vh]"
+        className="w-full max-w-2xl bg-almox-papel-2 border-2 border-almox-tinta rounded-almox shadow-hard-lg overflow-hidden flex flex-col max-h-[80vh]"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
         {/* Campo de Busca Superior */}
-        <div className="p-4 border-b border-gray-100 flex items-center gap-3 bg-white">
-          <Search size={20} className="text-gray-400 shrink-0" />
+        <div className="p-4 border-b-2 border-almox-tinta bg-almox-papel-3 flex items-center gap-3">
+          <Icon name="search" size="md" className="text-almox-tinta shrink-0" />
           <input
             ref={inputRef}
             type="text"
@@ -268,8 +254,8 @@ export const GlobalSearchModal: React.FC = () => {
               setQuery(e.target.value);
               setSelectedIndex(0);
             }}
-            placeholder="Digite para buscar materiais, movimentações, compras ou ações (ex: Bobina, NF-120, Entrada)..."
-            className="w-full text-sm sm:text-base placeholder:text-gray-400 text-gray-900 bg-transparent focus:outline-none"
+            placeholder="Buscar por código, material, NF, setor ou comando..."
+            className="w-full text-sm sm:text-base font-mono placeholder:text-almox-aco text-almox-tinta bg-transparent focus:outline-none"
           />
           {query && (
             <button
@@ -277,29 +263,28 @@ export const GlobalSearchModal: React.FC = () => {
                 setQuery('');
                 inputRef.current?.focus();
               }}
-              className="p-1 rounded-md text-gray-400 hover:text-gray-600"
+              className="p-1 rounded-almox-sm text-almox-aco hover:text-almox-tinta"
             >
-              <X size={16} />
+              <Icon name="close" size="xs" />
             </button>
           )}
-          <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-0.5 text-[10px] font-bold text-gray-400 bg-gray-100 rounded border border-gray-200">
+          <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-0.5 text-[10px] font-mono font-bold text-almox-tinta bg-almox-papel rounded-almox-sm border border-almox-linha">
             ESC
           </kbd>
         </div>
 
-        {/* Lista de Resultados Agrupados com Scroll */}
+        {/* Lista de Resultados Agrupados */}
         <div className="overflow-y-auto p-3 space-y-4 flex-1">
           {/* Ações Rápidas */}
           {searchResults.actions.length > 0 && (
             <div>
-              <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider px-3 mb-1.5">
-                Ações do Sistema
+              <p className="text-[10px] font-condensed font-bold text-almox-aco uppercase tracking-wider px-3 mb-1.5">
+                Comandos & Navegação Rápida
               </p>
               <div className="space-y-1">
                 {searchResults.actions.map((act) => {
                   const itemIndex = flatItems.findIndex((it) => it.id === act.id);
                   const isSelected = itemIndex === selectedIndex;
-                  const Icon = act.icon;
 
                   return (
                     <div
@@ -308,21 +293,25 @@ export const GlobalSearchModal: React.FC = () => {
                         act.action();
                         setIsOpen(false);
                       }}
-                      className={`px-3 py-2 rounded-xl flex items-center justify-between cursor-pointer transition-colors ${
-                        isSelected ? 'bg-purple-50 text-purple-950 font-medium' : 'hover:bg-gray-50 text-gray-800'
+                      className={`px-3 py-2 rounded-almox border flex items-center justify-between cursor-pointer transition-colors ${
+                        isSelected
+                          ? 'bg-almox-sinal text-almox-tinta border-almox-tinta font-bold shadow-hard-sm'
+                          : 'border-almox-linha hover:border-almox-tinta bg-almox-papel text-almox-tinta'
                       }`}
                     >
                       <div className="flex items-center gap-3">
-                        <span className={`p-2 rounded-lg ${act.color}`}>
-                          <Icon size={16} />
+                        <span className={`p-1.5 rounded-almox-sm border border-almox-tinta ${act.color}`}>
+                          <Icon name={act.icon} size="xs" />
                         </span>
                         <div>
-                          <p className="text-xs sm:text-sm font-semibold">{act.title}</p>
-                          <p className="text-[11px] text-gray-400">{act.subtitle}</p>
+                          <p className="text-xs sm:text-sm font-condensed font-bold uppercase tracking-wider">
+                            {act.title}
+                          </p>
+                          <p className="text-[10px] font-mono text-almox-aco">{act.subtitle}</p>
                         </div>
                       </div>
                       {isSelected && (
-                        <CornerDownLeft size={14} className="text-purple-600" />
+                        <Icon name="arrow-right" size="xs" className="text-almox-tinta" />
                       )}
                     </div>
                   );
@@ -334,8 +323,8 @@ export const GlobalSearchModal: React.FC = () => {
           {/* Materiais Encontrados */}
           {searchResults.materials.length > 0 && (
             <div>
-              <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider px-3 mb-1.5">
-                Materiais
+              <p className="text-[10px] font-condensed font-bold text-almox-aco uppercase tracking-wider px-3 mb-1.5">
+                Materiais do Almoxarifado
               </p>
               <div className="space-y-1">
                 {searchResults.materials.map((mat) => {
@@ -351,20 +340,22 @@ export const GlobalSearchModal: React.FC = () => {
                         navigate(`/movimentacoes?materialId=${mat.id}`);
                         setIsOpen(false);
                       }}
-                      className={`px-3 py-2 rounded-xl flex items-center justify-between cursor-pointer transition-colors ${
-                        isSelected ? 'bg-purple-50 text-purple-950' : 'hover:bg-gray-50 text-gray-800'
+                      className={`px-3 py-2 rounded-almox border flex items-center justify-between cursor-pointer transition-colors ${
+                        isSelected
+                          ? 'bg-almox-sinal text-almox-tinta border-almox-tinta font-bold shadow-hard-sm'
+                          : 'border-almox-linha hover:border-almox-tinta bg-almox-papel text-almox-tinta'
                       }`}
                     >
                       <div className="flex items-center gap-3">
-                        <span className="p-2 rounded-lg bg-gray-100 text-gray-600">
-                          <Package size={16} />
+                        <span className="p-1.5 rounded-almox-sm border border-almox-linha bg-almox-papel-3 text-almox-tinta">
+                          <Icon name="package" size="xs" />
                         </span>
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="font-mono text-xs font-bold text-purple-800">{mat.code}</span>
-                            <span className="text-xs sm:text-sm font-semibold text-gray-900">{mat.name}</span>
+                            <span className="font-mono text-xs font-bold text-almox-tinta">{mat.code}</span>
+                            <span className="text-xs sm:text-sm font-condensed font-bold uppercase">{mat.name}</span>
                           </div>
-                          <p className="text-[11px] text-gray-400">
+                          <p className="text-[10px] font-mono text-almox-aco">
                             {mat.category} {mat.location ? `• Local: ${mat.location}` : ''}
                           </p>
                         </div>
@@ -373,14 +364,14 @@ export const GlobalSearchModal: React.FC = () => {
                       <div className="flex items-center gap-3">
                         {comp && (
                           <div className="text-right">
-                            <span className="text-xs font-bold text-gray-900 block tabular-nums">
+                            <span className="text-xs font-mono font-bold text-almox-tinta block tabular-nums">
                               {formatNumber(comp.currentStock)} {mat.unit}
                             </span>
                             <StatusBadge status={comp.status} size="sm" />
                           </div>
                         )}
                         {isSelected && (
-                          <CornerDownLeft size={14} className="text-purple-600" />
+                          <Icon name="arrow-right" size="xs" className="text-almox-tinta" />
                         )}
                       </div>
                     </div>
@@ -390,11 +381,11 @@ export const GlobalSearchModal: React.FC = () => {
             </div>
           )}
 
-          {/* Movimentações Encontradas */}
+          {/* Movimentações */}
           {searchResults.movements.length > 0 && (
             <div>
-              <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider px-3 mb-1.5">
-                Movimentações
+              <p className="text-[10px] font-condensed font-bold text-almox-aco uppercase tracking-wider px-3 mb-1.5">
+                Movimentações Recentes
               </p>
               <div className="space-y-1">
                 {searchResults.movements.map((mov) => {
@@ -410,34 +401,36 @@ export const GlobalSearchModal: React.FC = () => {
                         navigate(`/movimentacoes?materialId=${mov.materialId}`);
                         setIsOpen(false);
                       }}
-                      className={`px-3 py-2 rounded-xl flex items-center justify-between cursor-pointer transition-colors ${
-                        isSelected ? 'bg-purple-50 text-purple-950' : 'hover:bg-gray-50 text-gray-800'
+                      className={`px-3 py-2 rounded-almox border flex items-center justify-between cursor-pointer transition-colors ${
+                        isSelected
+                          ? 'bg-almox-sinal text-almox-tinta border-almox-tinta font-bold shadow-hard-sm'
+                          : 'border-almox-linha hover:border-almox-tinta bg-almox-papel text-almox-tinta'
                       }`}
                     >
                       <div className="flex items-center gap-3">
                         <span
-                          className={`p-2 rounded-lg ${
-                            isEntry ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'
+                          className={`p-1.5 rounded-almox-sm border border-almox-tinta text-white ${
+                            isEntry ? 'bg-almox-ok' : 'bg-almox-saida'
                           }`}
                         >
-                          {isEntry ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}
+                          <Icon name={isEntry ? 'arrow-down' : 'arrow-up'} size="xs" />
                         </span>
                         <div>
-                          <p className="text-xs sm:text-sm font-semibold">
+                          <p className="text-xs sm:text-sm font-condensed font-bold uppercase">
                             {isEntry ? 'Entrada' : 'Saída'} • Doc: {mov.document}
                           </p>
-                          <p className="text-[11px] text-gray-400">
+                          <p className="text-[10px] font-mono text-almox-aco">
                             {formatDate(mov.date)} • {mov.counterparty} ({mov.responsible})
                           </p>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-3">
-                        <span className={`text-xs font-bold ${isEntry ? 'text-emerald-700' : 'text-amber-700'}`}>
+                        <span className={`text-xs font-mono font-bold ${isEntry ? 'text-almox-ok' : 'text-almox-saida'}`}>
                           {isEntry ? '+' : '-'}{formatNumber(mov.quantity)}
                         </span>
                         {isSelected && (
-                          <CornerDownLeft size={14} className="text-purple-600" />
+                          <Icon name="arrow-right" size="xs" className="text-almox-tinta" />
                         )}
                       </div>
                     </div>
@@ -447,10 +440,10 @@ export const GlobalSearchModal: React.FC = () => {
             </div>
           )}
 
-          {/* Solicitações de Compra Encontradas */}
+          {/* Compras */}
           {searchResults.purchases.length > 0 && (
             <div>
-              <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider px-3 mb-1.5">
+              <p className="text-[10px] font-condensed font-bold text-almox-aco uppercase tracking-wider px-3 mb-1.5">
                 Solicitações de Compra
               </p>
               <div className="space-y-1">
@@ -466,30 +459,32 @@ export const GlobalSearchModal: React.FC = () => {
                         navigate('/compras');
                         setIsOpen(false);
                       }}
-                      className={`px-3 py-2 rounded-xl flex items-center justify-between cursor-pointer transition-colors ${
-                        isSelected ? 'bg-purple-50 text-purple-950' : 'hover:bg-gray-50 text-gray-800'
+                      className={`px-3 py-2 rounded-almox border flex items-center justify-between cursor-pointer transition-colors ${
+                        isSelected
+                          ? 'bg-almox-sinal text-almox-tinta border-almox-tinta font-bold shadow-hard-sm'
+                          : 'border-almox-linha hover:border-almox-tinta bg-almox-papel text-almox-tinta'
                       }`}
                     >
                       <div className="flex items-center gap-3">
-                        <span className="p-2 rounded-lg bg-purple-50 text-purple-700">
-                          <ShoppingCart size={16} />
+                        <span className="p-1.5 rounded-almox-sm border border-almox-tinta bg-almox-sinal text-almox-tinta">
+                          <Icon name="cart" size="xs" />
                         </span>
                         <div>
-                          <p className="text-xs sm:text-sm font-semibold">
+                          <p className="text-xs sm:text-sm font-condensed font-bold uppercase">
                             {p.number} • {p.requester}
                           </p>
-                          <p className="text-[11px] text-gray-400">
+                          <p className="text-[10px] font-mono text-almox-aco">
                             {formatDate(p.date)} • {p.status} {p.suggestedSupplier ? `• ${p.suggestedSupplier}` : ''}
                           </p>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-gray-700">
+                        <span className="text-xs font-mono font-bold text-almox-tinta">
                           {p.items.length} item(ns)
                         </span>
                         {isSelected && (
-                          <CornerDownLeft size={14} className="text-purple-600" />
+                          <Icon name="arrow-right" size="xs" className="text-almox-tinta" />
                         )}
                       </div>
                     </div>
@@ -500,32 +495,32 @@ export const GlobalSearchModal: React.FC = () => {
           )}
 
           {flatItems.length === 0 && (
-            <div className="py-12 text-center text-gray-400 text-xs sm:text-sm">
-              Nenhum resultado encontrado para &quot;{query}&quot;. Tente buscar por outro código ou termo.
+            <div className="py-12 text-center text-almox-aco font-mono text-xs sm:text-sm">
+              Nenhum registro localizado para &quot;{query}&quot;. Tente outro código ou descrição.
             </div>
           )}
         </div>
 
-        {/* Rodapé com Dicas de Atalhos */}
-        <div className="px-4 py-2.5 bg-gray-50 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-400">
+        {/* Rodapé com Dicas de Teclado */}
+        <div className="px-4 py-2.5 bg-almox-papel-3 border-t-2 border-almox-tinta flex items-center justify-between text-[11px] font-mono text-almox-aco select-none">
           <div className="flex items-center gap-3">
             <span>
-              <kbd className="px-1.5 py-0.5 bg-white border border-gray-200 rounded text-gray-600 font-semibold shadow-xs">
+              <kbd className="px-1.5 py-0.5 bg-almox-papel border border-almox-linha rounded-[2px] text-almox-tinta font-bold">
                 ↑
               </kbd>{' '}
-              <kbd className="px-1.5 py-0.5 bg-white border border-gray-200 rounded text-gray-600 font-semibold shadow-xs">
+              <kbd className="px-1.5 py-0.5 bg-almox-papel border border-almox-linha rounded-[2px] text-almox-tinta font-bold">
                 ↓
               </kbd>{' '}
               Navegar
             </span>
             <span>
-              <kbd className="px-1.5 py-0.5 bg-white border border-gray-200 rounded text-gray-600 font-semibold shadow-xs">
+              <kbd className="px-1.5 py-0.5 bg-almox-papel border border-almox-linha rounded-[2px] text-almox-tinta font-bold">
                 Enter
               </kbd>{' '}
               Selecionar
             </span>
           </div>
-          <span>Pressione ESC para fechar</span>
+          <span>ESC para fechar</span>
         </div>
       </div>
     </div>

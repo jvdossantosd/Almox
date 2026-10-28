@@ -2,9 +2,9 @@ import React from 'react';
 import { Icon, IconName } from '../common/Icon';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost' | 'tinta';
+  variant?: 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost' | 'tinta' | 'success';
   size?: 'xs' | 'sm' | 'md' | 'lg';
-  icon?: IconName;
+  icon?: IconName | React.ComponentType<{ className?: string; size?: number | string }>;
   iconPosition?: 'left' | 'right';
   isLoading?: boolean;
 }
@@ -43,7 +43,20 @@ export const Button: React.FC<ButtonProps> = ({
       'bg-transparent text-almox-tinta border-transparent hover:bg-almox-papel-3',
     tinta:
       'bg-almox-tinta text-almox-papel border-almox-tinta shadow-hard-sm hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-hard active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0_var(--almox-tinta)]',
+    success:
+      'bg-almox-ok text-white border-almox-tinta shadow-hard hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-hard-lg active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0_var(--almox-tinta)]',
   }[variant];
+
+  const renderIcon = () => {
+    if (!icon) return null;
+    const iconSize = size === 'xs' ? 'xs' : size === 'lg' ? 'md' : 'sm';
+    if (typeof icon === 'string') {
+      return <Icon name={icon as IconName} size={iconSize} />;
+    }
+    const CustomIcon = icon;
+    const px = size === 'xs' ? 12 : size === 'lg' ? 20 : 16;
+    return <CustomIcon size={px} className="inline-block flex-shrink-0" />;
+  };
 
   return (
     <button
@@ -55,9 +68,9 @@ export const Button: React.FC<ButtonProps> = ({
         <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
       ) : (
         <>
-          {icon && iconPosition === 'left' && <Icon name={icon} size={size === 'xs' ? 'xs' : size === 'lg' ? 'md' : 'sm'} />}
+          {icon && iconPosition === 'left' && renderIcon()}
           {children}
-          {icon && iconPosition === 'right' && <Icon name={icon} size={size === 'xs' ? 'xs' : size === 'lg' ? 'md' : 'sm'} />}
+          {icon && iconPosition === 'right' && renderIcon()}
         </>
       )}
     </button>

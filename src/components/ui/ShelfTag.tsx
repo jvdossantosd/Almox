@@ -20,7 +20,7 @@ export const ShelfTag: React.FC<ShelfTagProps> = ({
   className = '',
   showReplenishSuggestion = true,
 }) => {
-  const { material, currentStock, status, suggestedPurchase } = item;
+  const { material, currentStock, status, suggestedPurchaseQty } = item;
   const isSelected = selected;
 
   // Cálculo de defasagem (quanto falta para o mínimo)
@@ -136,9 +136,9 @@ export const ShelfTag: React.FC<ShelfTagProps> = ({
             className={`font-mono font-bold text-2xl sm:text-3xl tabular-nums leading-none ${
               currentStock <= 0
                 ? 'text-almox-tinta'
-                : status === 'CRITICO'
+                : status === 'Crítico'
                 ? 'text-almox-critico'
-                : status === 'BAIXO'
+                : status === 'Baixo'
                 ? 'text-almox-baixo'
                 : 'text-almox-tinta'
             }`}
@@ -183,9 +183,9 @@ export const ShelfTag: React.FC<ShelfTagProps> = ({
             </span>
           )}
 
-          {showReplenishSuggestion && suggestedPurchase > 0 && (
+          {showReplenishSuggestion && suggestedPurchaseQty > 0 && (
             <span className="font-mono text-[9px] text-almox-aco tracking-tight">
-              REPOR {suggestedPurchase} {material.unit}
+              REPOR {suggestedPurchaseQty} {material.unit}
             </span>
           )}
         </div>

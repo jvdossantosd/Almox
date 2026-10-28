@@ -33,17 +33,17 @@ export const Gauge: React.FC<GaugeProps> = ({
       return 'bg-almox-linha/40';
     }
 
-    switch (status) {
-      case 'ZERADO':
-        return 'hazard-stripes';
-      case 'CRITICO':
-        return 'bg-almox-critico';
-      case 'BAIXO':
-        return 'bg-almox-baixo';
-      case 'OK':
-      default:
-        return 'bg-almox-ok';
+    const norm = (status || '').toUpperCase();
+    if (norm.includes('ZERADO')) {
+      return 'hazard-stripes';
     }
+    if (norm.includes('CRÍTICO') || norm.includes('CRITICO')) {
+      return 'bg-almox-critico';
+    }
+    if (norm.includes('BAIXO')) {
+      return 'bg-almox-baixo';
+    }
+    return 'bg-almox-ok';
   };
 
   if (compact) {
