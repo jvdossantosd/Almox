@@ -1,7 +1,9 @@
 import React from 'react';
 import { Modal } from './Modal';
-import { CheckCircle2, AlertCircle, Upload, FileSpreadsheet } from 'lucide-react';
 import { formatNumber, formatCurrency } from '../../lib/formatters';
+import { Button } from '../ui/Button';
+import { Badge } from '../ui/Badge';
+import { Icon } from './Icon';
 
 export interface MaterialImportRow {
   code: string;
@@ -22,7 +24,7 @@ interface ImportPreviewModalProps {
   title: string;
   subtitle: string;
   items: MaterialImportRow[];
-  onConfirm: () => void;
+  onConfirm: (itemsToImport: MaterialImportRow[]) => void;
   isSubmitting?: boolean;
 }
 
@@ -40,83 +42,83 @@ export const ImportPreviewModal: React.FC<ImportPreviewModalProps> = ({
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={title} subtitle={subtitle} maxWidth="4xl">
-      <div className="space-y-4">
-        {/* Resumo de Validação */}
+      <div className="space-y-4 font-mono text-xs">
+        {/* Resumo de Validação Industrial */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="bg-purple-50/70 border border-purple-200/80 p-3 rounded-xl flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-purple-100 text-sige-purple flex items-center justify-center shrink-0">
-              <FileSpreadsheet size={18} />
-            </div>
+          <div className="bg-almox-papel border border-almox-tinta p-3 flex items-center gap-3">
+            <span className="p-2 bg-almox-papel-3 border border-almox-linha text-almox-tinta">
+              <Icon name="table" size={18} />
+            </span>
             <div>
-              <span className="text-[11px] text-gray-500 font-medium block">Total Identificado</span>
-              <span className="text-base font-bold text-purple-950 tabular-nums">{items.length} itens</span>
+              <span className="text-[10px] text-almox-aco uppercase font-bold block">TOTAL IDENTIFICADO</span>
+              <span className="text-sm font-bold text-almox-tinta tabular-nums">{items.length} ITENS</span>
             </div>
           </div>
 
-          <div className="bg-emerald-50/70 border border-emerald-200/80 p-3 rounded-xl flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-              <CheckCircle2 size={18} />
-            </div>
+          <div className="bg-almox-papel border border-almox-status-ok p-3 flex items-center gap-3">
+            <span className="p-2 bg-almox-papel-3 border border-almox-status-ok text-almox-status-ok">
+              <Icon name="check" size={18} />
+            </span>
             <div>
-              <span className="text-[11px] text-gray-500 font-medium block">Novos Materiais</span>
-              <span className="text-base font-bold text-emerald-950 tabular-nums">{newCount} novos</span>
+              <span className="text-[10px] text-almox-status-ok uppercase font-bold block">NOVOS MATERIAIS</span>
+              <span className="text-sm font-bold text-almox-status-ok tabular-nums">{newCount} A CADASTRAR</span>
             </div>
           </div>
 
-          <div className="bg-amber-50/70 border border-amber-200/80 p-3 rounded-xl flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-              <AlertCircle size={18} />
-            </div>
+          <div className="bg-almox-papel border border-almox-status-baixo p-3 flex items-center gap-3">
+            <span className="p-2 bg-almox-papel-3 border border-almox-status-baixo text-almox-status-baixo">
+              <Icon name="warning" size={18} />
+            </span>
             <div>
-              <span className="text-[11px] text-gray-500 font-medium block">Já Cadastrados</span>
-              <span className="text-base font-bold text-amber-950 tabular-nums">{existingCount} existentes</span>
+              <span className="text-[10px] text-almox-status-baixo uppercase font-bold block">JÁ CADASTRADOS</span>
+              <span className="text-sm font-bold text-almox-status-baixo tabular-nums">{existingCount} EXISTENTES</span>
             </div>
           </div>
         </div>
 
         {existingCount > 0 && (
-          <p className="text-xs text-amber-800 bg-amber-50 p-2.5 rounded-xl border border-amber-200">
-            <strong>Aviso:</strong> {existingCount} materiais já possuem código cadastrado no sistema. Ao confirmar, apenas novos itens serão inseridos para preservar o histórico.
-          </p>
+          <div className="p-2.5 bg-almox-papel border-l-4 border-almox-status-baixo text-almox-tinta text-[11px] font-sans">
+            <strong>Aviso de integridade:</strong> {existingCount} materiais já possuem código registrado no sistema. Ao confirmar, apenas novos itens serão inseridos para preservar as movimentações existentes.
+          </div>
         )}
 
         {/* Tabela de Pré-visualização (Primeiros 10 itens) */}
         <div>
-          <span className="text-xs font-semibold text-gray-700 uppercase tracking-wider block mb-2">
-            Prévia dos Primeiros Itens ({Math.min(items.length, 10)} de {items.length})
+          <span className="text-[11px] font-display uppercase tracking-wider text-almox-tinta font-bold block mb-1.5">
+            PRÉVIA DOS REGISTROS ({Math.min(items.length, 10)} DE {items.length} ITENS)
           </span>
 
-          <div className="border border-gray-200 rounded-xl overflow-hidden max-h-64 overflow-y-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-gray-100 text-gray-700 uppercase text-[10px] font-semibold sticky top-0">
+          <div className="border border-almox-tinta bg-almox-papel-2 max-h-64 overflow-y-auto">
+            <table className="w-full text-left border-collapse text-xs font-mono">
+              <thead className="bg-almox-papel border-b-2 border-almox-tinta text-almox-tinta uppercase text-[10px] font-bold sticky top-0">
                 <tr>
-                  <th className="py-2 px-3">Código</th>
-                  <th className="py-2 px-3">Nome</th>
-                  <th className="py-2 px-2">Unidade</th>
-                  <th className="py-2 px-3 text-right">Mínimo</th>
-                  <th className="py-2 px-3 text-right">Estoque Inicial</th>
-                  <th className="py-2 px-3 text-right">Custo Unit.</th>
-                  <th className="py-2 px-3 text-center">Status</th>
+                  <th className="py-2 px-3">CÓDIGO</th>
+                  <th className="py-2 px-3 font-sans font-semibold">NOME</th>
+                  <th className="py-2 px-2">UNID</th>
+                  <th className="py-2 px-3 text-right">MÍNIMO</th>
+                  <th className="py-2 px-3 text-right">INICIAL</th>
+                  <th className="py-2 px-3 text-right">CUSTO</th>
+                  <th className="py-2 px-3 text-center">STATUS</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody className="divide-y divide-almox-linha">
                 {items.slice(0, 10).map((row, idx) => (
-                  <tr key={`${row.code}-${idx}`} className="hover:bg-gray-50/80 transition-colors">
-                    <td className="py-2 px-3 font-mono font-bold text-gray-900">{row.code}</td>
-                    <td className="py-2 px-3 font-medium text-gray-800 max-w-xs truncate">{row.name}</td>
-                    <td className="py-2 px-2 uppercase font-semibold text-gray-600">{row.unit || 'un'}</td>
-                    <td className="py-2 px-3 text-right tabular-nums text-gray-700">{formatNumber(row.minStock || 0)}</td>
-                    <td className="py-2 px-3 text-right tabular-nums text-gray-700">{formatNumber(row.initialStock || 0)}</td>
-                    <td className="py-2 px-3 text-right tabular-nums text-gray-700">{formatCurrency(row.unitCost || 0)}</td>
+                  <tr key={`${row.code}-${idx}`} className="hover:bg-almox-papel transition-colors">
+                    <td className="py-2 px-3 font-bold text-almox-tinta">{row.code}</td>
+                    <td className="py-2 px-3 font-sans font-medium text-almox-tinta max-w-xs truncate">{row.name}</td>
+                    <td className="py-2 px-2 uppercase font-bold text-almox-aco">{row.unit || 'un'}</td>
+                    <td className="py-2 px-3 text-right tabular-nums text-almox-tinta">{formatNumber(row.minStock || 0)}</td>
+                    <td className="py-2 px-3 text-right tabular-nums text-almox-tinta">{formatNumber(row.initialStock || 0)}</td>
+                    <td className="py-2 px-3 text-right tabular-nums text-almox-tinta">{formatCurrency(row.unitCost || 0)}</td>
                     <td className="py-2 px-3 text-center">
                       {row.isExisting ? (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
-                          Existente
-                        </span>
+                        <Badge variant="warning" size="xs">
+                          EXISTENTE
+                        </Badge>
                       ) : (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                          Novo
-                        </span>
+                        <Badge variant="success" size="xs">
+                          NOVO
+                        </Badge>
                       )}
                     </td>
                   </tr>
@@ -127,24 +129,27 @@ export const ImportPreviewModal: React.FC<ImportPreviewModalProps> = ({
         </div>
 
         {/* Rodapé de Ações */}
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
-          <button
+        <div className="flex items-center justify-end gap-2 pt-4 border-t border-almox-linha">
+          <Button
             type="button"
+            variant="ghost"
+            size="md"
             onClick={onClose}
             disabled={isSubmitting}
-            className="px-4 py-2 text-xs sm:text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors disabled:opacity-50"
           >
-            Cancelar
-          </button>
-          <button
+            CANCELAR
+          </Button>
+          <Button
             type="button"
-            onClick={onConfirm}
+            variant="primary"
+            size="md"
+            onClick={() => onConfirm(items)}
             disabled={isSubmitting || items.length === 0}
-            className="flex items-center gap-1.5 px-5 py-2 text-xs sm:text-sm font-semibold text-white bg-sige-purple hover:bg-purple-800 rounded-xl shadow-md transition-colors disabled:opacity-50"
+            isLoading={isSubmitting}
+            icon="upload"
           >
-            <Upload size={16} />
-            <span>{isSubmitting ? 'Importando...' : `Confirmar Importação (${items.length})`}</span>
-          </button>
+            CONFIRMAR IMPORTAÇÃO ({items.length})
+          </Button>
         </div>
       </div>
     </Modal>

@@ -3,15 +3,7 @@ import { useInventoryStore, useComputedMaterials } from '../../store/useInventor
 import { MovementType, UnitType } from '../../types';
 import { parseLocaleNumber, formatNumber, toInputDateFormat } from '../../lib/formatters';
 import { Button } from '../ui/Button';
-import {
-  Plus,
-  Trash2,
-  Barcode,
-  Layers,
-  ArrowDownLeft,
-  ArrowUpRight,
-  CheckCircle2,
-} from 'lucide-react';
+import { Icon } from '../common/Icon';
 
 interface BatchRow {
   id: string;
@@ -175,138 +167,146 @@ export const BatchMovementForm: React.FC<{ onSuccessTabChange: () => void }> = (
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* Cabeçalho do Lançamento em Lote */}
-      <div className="bg-white p-5 rounded-2xl shadow-sige border border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-almox-papel-2 border border-almox-tinta p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="p-2 bg-purple-100 text-purple-700 rounded-xl">
-              <Layers size={22} />
+          <div className="flex items-center gap-2 mb-1">
+            <span className="font-mono text-[10px] uppercase font-bold tracking-widest text-almox-aco">
+              GRADE COLETIVA DE ENTRADA / SAÍDA
             </span>
-            <h2 className="text-xl font-bold text-gray-900 font-display">
-              Lançamento em Lote (Múltiplas Linhas)
-            </h2>
           </div>
-          <p className="text-xs text-gray-500 mt-1">
-            Lance várias entradas ou saídas de uma só vez com valores padrão e leitor de código de barras.
+          <h2 className="font-display font-semibold text-xl sm:text-2xl text-almox-tinta uppercase tracking-tight">
+            LANÇAMENTO EM LOTE (MÚLTIPLAS LINHAS)
+          </h2>
+          <p className="text-xs text-almox-aco mt-0.5">
+            Lance várias movimentações simultâneas herdando parâmetros comuns ou bipando pelo leitor de código.
           </p>
         </div>
 
         {/* Leitor de Código de Barras com Foco Rápido */}
         <form onSubmit={handleBarcodeSubmit} className="flex items-center gap-2">
           <div className="relative">
-            <Barcode className="absolute left-3 top-2.5 h-4 w-4 text-purple-600" />
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-almox-aco pointer-events-none">
+              <Icon name="barcode" size={16} />
+            </span>
             <input
               ref={barcodeInputRef}
               type="text"
               value={barcodeQuery}
               onChange={(e) => setBarcodeQuery(e.target.value)}
-              placeholder="Bipar ou digitar código..."
-              className="pl-9 pr-3 py-1.5 text-xs border border-purple-200 rounded-xl bg-purple-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-600 font-mono"
+              placeholder="Bipar código de barras..."
+              className="h-9 pl-9 pr-3 text-xs bg-almox-papel border border-almox-tinta font-mono text-almox-tinta focus:outline-none"
             />
           </div>
-          <Button variant="secondary" size="sm" type="submit">
-            + Bipar
+          <Button variant="secondary" size="sm" type="submit" icon="plus">
+            BIPAR
           </Button>
         </form>
       </div>
 
       {/* Valores Padrão Compartilhados no Lote */}
-      <div className="bg-white p-4 rounded-2xl shadow-sige border border-gray-100 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
+      <div className="bg-almox-papel-2 border border-almox-tinta p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
         <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-1">
-            Tipo de Movimentação *
+          <label className="block font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold mb-1">
+            Tipo *
           </label>
-          <div className="grid grid-cols-2 gap-1.5 p-1 bg-gray-100 rounded-lg">
+          <div className="grid grid-cols-2 gap-1 border border-almox-tinta p-0.5 bg-almox-papel">
             <button
               type="button"
               onClick={() => setCommonType('IN')}
-              className={`py-1 text-xs font-bold rounded-md flex items-center justify-center gap-1 transition-colors ${
+              className={`h-8 text-xs font-display uppercase font-bold flex items-center justify-center gap-1 transition-colors ${
                 commonType === 'IN'
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'text-gray-600 hover:text-gray-900'
+                  ? 'bg-almox-status-ok text-white shadow-xs'
+                  : 'text-almox-aco hover:text-almox-tinta'
               }`}
             >
-              <ArrowDownLeft size={13} />
+              <Icon name="arrowDown" size={13} />
               <span>Entrada</span>
             </button>
             <button
               type="button"
               onClick={() => setCommonType('OUT')}
-              className={`py-1 text-xs font-bold rounded-md flex items-center justify-center gap-1 transition-colors ${
+              className={`h-8 text-xs font-display uppercase font-bold flex items-center justify-center gap-1 transition-colors ${
                 commonType === 'OUT'
-                  ? 'bg-amber-600 text-white shadow-xs'
-                  : 'text-gray-600 hover:text-gray-900'
+                  ? 'bg-almox-saida text-white shadow-xs'
+                  : 'text-almox-aco hover:text-almox-tinta'
               }`}
             >
-              <ArrowUpRight size={13} />
+              <Icon name="arrowUp" size={13} />
               <span>Saída</span>
             </button>
           </div>
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-1">Data *</label>
+          <label className="block font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold mb-1">
+            Data Comum *
+          </label>
           <input
             type="date"
             value={commonDate}
             onChange={(e) => setCommonDate(e.target.value)}
-            className="w-full text-xs py-2 px-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 focus:outline-none"
+            className="w-full h-9 px-3 font-mono text-xs bg-almox-papel border border-almox-linha text-almox-tinta focus:border-almox-tinta focus:outline-none"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-1">Documento Padrão *</label>
+          <label className="block font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold mb-1">
+            Doc Padrão *
+          </label>
           <input
             type="text"
             value={commonDocument}
             onChange={(e) => setCommonDocument(e.target.value)}
             placeholder="Ex: NF-54321 ou REQ-88"
-            className="w-full text-xs py-2 px-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 focus:outline-none"
+            className="w-full h-9 px-3 font-mono text-xs bg-almox-papel border border-almox-linha text-almox-tinta focus:border-almox-tinta focus:outline-none"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-1">
-            {commonType === 'IN' ? 'Fornecedor Padrão' : 'Destino/Setor Padrão'} *
+          <label className="block font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold mb-1">
+            {commonType === 'IN' ? 'Fornecedor Padrão *' : 'Destino Padrão *'}
           </label>
           <input
             type="text"
             value={commonCounterparty}
             onChange={(e) => setCommonCounterparty(e.target.value)}
-            placeholder={commonType === 'IN' ? 'Fornecedor Alfa' : 'Produção / Manutenção'}
-            className="w-full text-xs py-2 px-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 focus:outline-none"
+            placeholder={commonType === 'IN' ? 'Fornecedor Geral' : 'Setor Operacional'}
+            className="w-full h-9 px-3 text-xs bg-almox-papel border border-almox-linha text-almox-tinta focus:border-almox-tinta focus:outline-none"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-1">Responsável *</label>
+          <label className="block font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold mb-1">
+            Responsável *
+          </label>
           <input
             type="text"
             value={commonResponsible}
             onChange={(e) => setCommonResponsible(e.target.value)}
             placeholder="Nome do operador"
-            className="w-full text-xs py-2 px-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 focus:outline-none"
+            className="w-full h-9 px-3 text-xs bg-almox-papel border border-almox-linha text-almox-tinta focus:border-almox-tinta focus:outline-none"
           />
         </div>
       </div>
 
       {/* Grade de Linhas */}
-      <div className="bg-white rounded-2xl shadow-sige border border-gray-200 overflow-hidden">
+      <div className="bg-almox-papel-2 border border-almox-tinta overflow-hidden shadow-card">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead className="bg-gray-50 border-b border-gray-200 text-gray-600 font-bold uppercase tracking-wider">
+          <table className="w-full text-left text-xs border-collapse font-mono">
+            <thead className="bg-almox-papel border-b-2 border-almox-tinta text-almox-tinta font-bold uppercase text-[11px]">
               <tr>
-                <th className="py-3 px-3 w-12 text-center">#</th>
-                <th className="py-3 px-4 min-w-[260px]">Material *</th>
-                <th className="py-3 px-4 w-32 text-center">Quantidade *</th>
-                <th className="py-3 px-4 text-center">Saldo Atual → Novo</th>
-                <th className="py-3 px-4 min-w-[150px]">Doc Específico</th>
-                <th className="py-3 px-4 min-w-[150px]">Destino Específico</th>
-                <th className="py-3 px-2 w-12 text-center"></th>
+                <th className="py-2.5 px-3 w-12 text-center">#</th>
+                <th className="py-2.5 px-4 min-w-[260px] font-sans font-semibold">MATERIAL *</th>
+                <th className="py-2.5 px-4 w-32 text-center">QTD *</th>
+                <th className="py-2.5 px-4 text-center">PROJEÇÃO DE SALDO</th>
+                <th className="py-2.5 px-4 min-w-[150px] font-sans font-semibold">DOC ESPECÍFICO</th>
+                <th className="py-2.5 px-4 min-w-[150px] font-sans font-semibold">DESTINO ESPECÍFICO</th>
+                <th className="py-2.5 px-2 w-12 text-center"></th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-almox-linha">
               {rows.map((row, idx) => {
                 const comp = computedMap.get(row.materialId);
                 const currentStock = comp?.currentStock ?? 0;
@@ -317,16 +317,16 @@ export const BatchMovementForm: React.FC<{ onSuccessTabChange: () => void }> = (
                 const isUnderZero = newStock < 0 && !settings.allowNegativeStock;
 
                 return (
-                  <tr key={row.id} className="hover:bg-purple-50/20 transition-colors">
-                    <td className="py-2.5 px-3 text-center text-gray-400 font-bold">
-                      {idx + 1}
+                  <tr key={row.id} className="hover:bg-almox-papel transition-colors">
+                    <td className="py-2 px-3 text-center text-almox-aco font-bold">
+                      {String(idx + 1).padStart(2, '0')}
                     </td>
 
-                    <td className="py-2.5 px-4">
+                    <td className="py-2 px-4">
                       <select
                         value={row.materialId}
                         onChange={(e) => handleRowChange(row.id, 'materialId', e.target.value)}
-                        className="w-full text-xs py-1.5 px-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-purple-600 focus:outline-none"
+                        className="w-full h-8 px-2 border border-almox-linha bg-almox-papel text-xs text-almox-tinta focus:border-almox-tinta focus:outline-none"
                       >
                         {materials
                           .filter((m) => m.active)
@@ -338,29 +338,29 @@ export const BatchMovementForm: React.FC<{ onSuccessTabChange: () => void }> = (
                       </select>
                     </td>
 
-                    <td className="py-2.5 px-4 text-center">
+                    <td className="py-2 px-4 text-center">
                       <div className="flex items-center gap-1 justify-center">
                         <input
                           type="text"
                           value={row.quantity}
                           onChange={(e) => handleRowChange(row.id, 'quantity', e.target.value)}
                           placeholder="1"
-                          className="w-20 text-center text-xs font-bold py-1.5 px-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 focus:outline-none"
+                          className="w-16 h-8 text-center text-xs font-bold px-1 bg-almox-papel border border-almox-tinta text-almox-tinta focus:outline-none"
                         />
-                        <span className="text-[11px] text-gray-500 font-semibold">{unit}</span>
+                        <span className="text-[11px] text-almox-aco font-bold uppercase">{unit}</span>
                       </div>
                     </td>
 
-                    <td className="py-2.5 px-4 text-center">
-                      <span className="tabular-nums text-gray-500">
+                    <td className="py-2 px-4 text-center tabular-nums">
+                      <span className="text-almox-aco">
                         {formatNumber(currentStock)} →{' '}
                         <strong
                           className={
                             isUnderZero
-                              ? 'text-red-600'
+                              ? 'text-almox-status-critico'
                               : commonType === 'IN'
-                              ? 'text-emerald-700'
-                              : 'text-amber-700'
+                              ? 'text-almox-status-ok'
+                              : 'text-almox-saida'
                           }
                         >
                           {formatNumber(newStock)}
@@ -368,34 +368,35 @@ export const BatchMovementForm: React.FC<{ onSuccessTabChange: () => void }> = (
                       </span>
                     </td>
 
-                    <td className="py-2.5 px-4">
+                    <td className="py-2 px-4">
                       <input
                         type="text"
                         value={row.document}
                         onChange={(e) => handleRowChange(row.id, 'document', e.target.value)}
                         placeholder={commonDocument || 'Padrão'}
-                        className="w-full text-xs py-1.5 px-2 border border-gray-200 rounded-lg focus:ring-1 focus:ring-purple-600 focus:outline-none"
-                      />
+                        className="w-full h-8 px-2 border border-almox-linha bg-almox-papel text-xs text-almox-tinta focus:border-almox-tinta focus:outline-none"
+                      >
+                      </input>
                     </td>
 
-                    <td className="py-2.5 px-4">
+                    <td className="py-2 px-4">
                       <input
                         type="text"
                         value={row.counterparty}
                         onChange={(e) => handleRowChange(row.id, 'counterparty', e.target.value)}
                         placeholder={commonCounterparty || 'Padrão'}
-                        className="w-full text-xs py-1.5 px-2 border border-gray-200 rounded-lg focus:ring-1 focus:ring-purple-600 focus:outline-none"
+                        className="w-full h-8 px-2 border border-almox-linha bg-almox-papel text-xs text-almox-tinta focus:border-almox-tinta focus:outline-none"
                       />
                     </td>
 
-                    <td className="py-2.5 px-2 text-center">
+                    <td className="py-2 px-2 text-center">
                       <button
                         type="button"
                         onClick={() => handleRemoveRow(row.id)}
-                        className="p-1 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                        className="p-1 text-almox-aco hover:text-almox-status-critico transition-colors"
                         title="Remover linha"
                       >
-                        <Trash2 size={15} />
+                        <Icon name="trash" size={14} />
                       </button>
                     </td>
                   </tr>
@@ -406,19 +407,19 @@ export const BatchMovementForm: React.FC<{ onSuccessTabChange: () => void }> = (
         </div>
 
         {/* Rodapé da Grade com Adicionar Linha e Finalizar Lote */}
-        <div className="p-4 bg-gray-50/80 border-t border-gray-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="p-4 bg-almox-papel border-t border-almox-tinta flex flex-col sm:flex-row items-center justify-between gap-3 font-mono">
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => handleAddRow()}
-            icon={Plus}
+            icon="plus"
           >
-            Adicionar Mais Uma Linha
+            ADICIONAR MAIS UMA LINHA
           </Button>
 
-          <div className="flex items-center gap-3">
-            <span className="text-xs text-gray-500">
-              Total de itens no lote: <strong>{rows.length}</strong>
+          <div className="flex items-center gap-4">
+            <span className="text-xs text-almox-aco">
+              TOTAL DE LINHAS: <strong className="text-almox-tinta">{rows.length}</strong>
             </span>
 
             <Button
@@ -426,9 +427,9 @@ export const BatchMovementForm: React.FC<{ onSuccessTabChange: () => void }> = (
               size="md"
               onClick={handleSubmitBatch}
               isLoading={isSubmitting}
-              icon={CheckCircle2}
+              icon="check"
             >
-              Lançar Todas ({rows.length} movimentações)
+              LANÇAR TODAS ({rows.length} ITENS)
             </Button>
           </div>
         </div>

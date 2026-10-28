@@ -4,7 +4,8 @@ import { Material, UnitType } from '../../types';
 import { useInventoryStore } from '../../store/useInventoryStore';
 import { allowsDecimals } from '../../lib/calculations';
 import { parseLocaleNumber } from '../../lib/formatters';
-import { Check, Plus, AlertCircle } from 'lucide-react';
+import { Button } from '../ui/Button';
+import { Icon } from '../common/Icon';
 
 interface MaterialFormModalProps {
   isOpen: boolean;
@@ -148,34 +149,34 @@ export const MaterialFormModal: React.FC<MaterialFormModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={materialToEdit ? 'Editar Material' : 'Cadastrar Novo Material'}
-      subtitle="Preencha os dados do material para controle de estoque"
+      title={materialToEdit ? 'FICHA DE MATERIAL — EDITAR' : 'NOVO MATERIAL — CADASTRO'}
+      subtitle="PREENCHA OS PARÂMETROS PARA CONTROLE DE ESTOQUE E PRATELEIRA"
       maxWidth="lg"
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4 font-mono text-xs">
         {errorMsg && (
-          <div className="flex items-center gap-2 p-3 text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-xl">
-            <AlertCircle size={16} className="shrink-0 text-rose-600" />
-            <span>{errorMsg}</span>
+          <div className="p-3 bg-red-50 border-2 border-almox-status-critico text-almox-status-critico flex items-start gap-2">
+            <Icon name="alert" size={16} className="shrink-0 mt-0.5" />
+            <span className="font-sans font-medium">{errorMsg}</span>
           </div>
         )}
 
         {/* Código e Nome */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+            <label className="block font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold mb-1">
               Código *
             </label>
             <input
               type="text"
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 font-mono"
+              className="w-full h-9 px-3 bg-almox-papel border border-almox-tinta text-sm font-bold text-almox-tinta focus:outline-none"
               required
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+            <label className="block font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold mb-1">
               Nome do Material *
             </label>
             <input
@@ -183,7 +184,7 @@ export const MaterialFormModal: React.FC<MaterialFormModalProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Ex: Cabo de Rede Cat6 2m"
-              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500"
+              className="w-full h-9 px-3 bg-almox-papel border border-almox-tinta text-xs font-sans text-almox-tinta focus:outline-none"
               required
             />
           </div>
@@ -192,16 +193,16 @@ export const MaterialFormModal: React.FC<MaterialFormModalProps> = ({
         {/* Categoria e Unidade */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider">
+            <div className="flex items-center justify-between mb-1">
+              <label className="font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold">
                 Categoria *
               </label>
               <button
                 type="button"
                 onClick={() => setShowAddCat(!showAddCat)}
-                className="text-[11px] text-sige-purple hover:underline flex items-center gap-0.5"
+                className="text-[11px] font-sans text-almox-aco hover:text-almox-tinta underline uppercase font-bold flex items-center gap-0.5"
               >
-                <Plus size={12} /> Nova
+                + Nova
               </button>
             </div>
 
@@ -211,13 +212,13 @@ export const MaterialFormModal: React.FC<MaterialFormModalProps> = ({
                   type="text"
                   value={newCategoryInput}
                   onChange={(e) => setNewCategoryInput(e.target.value)}
-                  placeholder="Nova categoria..."
-                  className="w-full px-2.5 py-1.5 text-xs border border-purple-300 rounded-lg"
+                  placeholder="Nome da categoria..."
+                  className="w-full h-9 px-2.5 bg-almox-papel border border-almox-tinta text-xs text-almox-tinta focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleCreateCategory}
-                  className="px-2 py-1 bg-purple-600 text-white rounded-lg text-xs font-semibold"
+                  className="px-3 h-9 bg-almox-sinal text-almox-tinta border border-almox-tinta font-bold text-xs"
                 >
                   OK
                 </button>
@@ -226,7 +227,7 @@ export const MaterialFormModal: React.FC<MaterialFormModalProps> = ({
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500"
+                className="w-full h-9 px-3 bg-almox-papel border border-almox-tinta text-xs text-almox-tinta focus:outline-none"
               >
                 {settings.categories.map((cat) => (
                   <option key={cat} value={cat}>
@@ -238,13 +239,13 @@ export const MaterialFormModal: React.FC<MaterialFormModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+            <label className="block font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold mb-1">
               Unidade de Medida *
             </label>
             <select
               value={unit}
               onChange={(e) => setUnit(e.target.value as UnitType)}
-              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500"
+              className="w-full h-9 px-3 bg-almox-papel border border-almox-tinta text-xs text-almox-tinta focus:outline-none uppercase"
             >
               <option value="un">un (Unidade - inteiros)</option>
               <option value="kg">kg (Quilograma - decimais)</option>
@@ -259,7 +260,7 @@ export const MaterialFormModal: React.FC<MaterialFormModalProps> = ({
         {/* Estoque Inicial, Mínimo e Custo Unitário */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+            <label className="block font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold mb-1">
               Estoque Inicial
             </label>
             <input
@@ -268,14 +269,14 @@ export const MaterialFormModal: React.FC<MaterialFormModalProps> = ({
               disabled={!!materialToEdit}
               value={initialStock}
               onChange={(e) => setInitialStock(e.target.value)}
-              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 disabled:bg-gray-100 disabled:text-gray-500 tabular-nums"
-              placeholder="Ex: 10 ou 1,5"
+              className="w-full h-9 px-3 bg-almox-papel border border-almox-tinta text-xs font-bold text-almox-tinta disabled:bg-almox-papel-3 disabled:text-almox-aco tabular-nums focus:outline-none"
+              placeholder="0"
               title={materialToEdit ? 'Estoque inicial só pode ser definido no momento do cadastro' : ''}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+            <label className="block font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold mb-1">
               Estoque Mínimo *
             </label>
             <input
@@ -283,14 +284,14 @@ export const MaterialFormModal: React.FC<MaterialFormModalProps> = ({
               inputMode="decimal"
               value={minStock}
               onChange={(e) => setMinStock(e.target.value)}
-              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 font-semibold text-purple-900 tabular-nums"
-              placeholder="Ex: 50 ou 2,5"
+              className="w-full h-9 px-3 bg-almox-papel border-2 border-almox-tinta text-xs font-bold text-almox-tinta tabular-nums focus:outline-none"
+              placeholder="10"
               required
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+            <label className="block font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold mb-1">
               Custo Unitário (R$)
             </label>
             <input
@@ -298,16 +299,16 @@ export const MaterialFormModal: React.FC<MaterialFormModalProps> = ({
               inputMode="decimal"
               value={unitCost}
               onChange={(e) => setUnitCost(e.target.value)}
-              placeholder="Ex: 14,50"
-              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 tabular-nums"
+              placeholder="0,00"
+              className="w-full h-9 px-3 bg-almox-papel border border-almox-tinta text-xs font-bold text-almox-tinta tabular-nums focus:outline-none"
             />
           </div>
         </div>
 
         {/* Localização e Fornecedor Padrão */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 font-sans">
           <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+            <label className="block font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold mb-1">
               Localização / Prateleira
             </label>
             <input
@@ -315,12 +316,12 @@ export const MaterialFormModal: React.FC<MaterialFormModalProps> = ({
               value={location}
               onChange={(e) => setLocation(e.target.value)}
               placeholder="Ex: Prateleira B-04"
-              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500"
+              className="w-full h-9 px-3 bg-almox-papel border border-almox-tinta text-xs text-almox-tinta focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+            <label className="block font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold mb-1">
               Fornecedor Padrão
             </label>
             <input
@@ -328,29 +329,31 @@ export const MaterialFormModal: React.FC<MaterialFormModalProps> = ({
               value={defaultSupplier}
               onChange={(e) => setDefaultSupplier(e.target.value)}
               placeholder="Ex: Global Tech"
-              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500"
+              className="w-full h-9 px-3 bg-almox-papel border border-almox-tinta text-xs text-almox-tinta focus:outline-none"
             />
           </div>
         </div>
 
         {/* Rodapé com botões de ação */}
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
-          <button
+        <div className="flex items-center justify-end gap-2 pt-4 border-t border-almox-linha">
+          <Button
             type="button"
+            variant="ghost"
+            size="md"
             onClick={onClose}
             disabled={isSubmitting}
-            className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors disabled:opacity-50"
           >
-            Cancelar
-          </button>
-          <button
+            CANCELAR
+          </Button>
+          <Button
             type="submit"
-            disabled={isSubmitting}
-            className="flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-sige-purple hover:bg-purple-800 rounded-xl shadow-md transition-colors disabled:opacity-50"
+            variant="primary"
+            size="md"
+            isLoading={isSubmitting}
+            icon="check"
           >
-            <Check size={16} />
-            <span>{isSubmitting ? 'Salvando...' : materialToEdit ? 'Salvar Alterações' : 'Cadastrar Material'}</span>
-          </button>
+            {materialToEdit ? 'SALVAR ALTERAÇÕES' : 'CADASTRAR MATERIAL'}
+          </Button>
         </div>
       </form>
     </Modal>

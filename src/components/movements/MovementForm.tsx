@@ -2,14 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { useInventoryStore, useComputedMaterials } from '../../store/useInventoryStore';
 import { MovementType } from '../../types';
 import { allowsDecimals, roundPrecision } from '../../lib/calculations';
-import { toInputDateFormat, parseLocaleNumber } from '../../lib/formatters';
-import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  SlidersHorizontal,
-  CheckCircle2,
-  AlertCircle,
-} from 'lucide-react';
+import { toInputDateFormat, parseLocaleNumber, formatNumber } from '../../lib/formatters';
+import { Button } from '../ui/Button';
+import { Icon } from '../common/Icon';
+import { Stamp } from '../ui/Stamp';
 
 export const MovementForm: React.FC<{ onSuccessTabChange?: () => void }> = ({
   onSuccessTabChange,
@@ -156,318 +152,358 @@ export const MovementForm: React.FC<{ onSuccessTabChange?: () => void }> = ({
   };
 
   return (
-    <div className="max-w-3xl mx-auto bg-white p-6 sm:p-8 rounded-2xl shadow-sige border border-gray-100">
-      <div className="mb-6">
-        <h2 className="text-lg sm:text-xl font-bold text-gray-900 font-display">
-          Lançar Movimentação de Estoque
-        </h2>
-        <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-          Registre entradas com nota fiscal, saídas com requisição ou ajustes de balanço
-        </p>
+    <div className="max-w-3xl mx-auto bg-almox-papel-2 border border-almox-tinta shadow-card">
+      {/* Cabeçalho Técnico da Ficha */}
+      <div className="border-b border-almox-tinta p-5 sm:p-6 bg-almox-papel flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="font-mono text-[10px] uppercase font-bold tracking-widest text-almox-aco">
+              GUIA DE MOVIMENTAÇÃO DE MATERIAL
+            </span>
+          </div>
+          <h2 className="font-display font-semibold text-xl sm:text-2xl text-almox-tinta tracking-tight">
+            LANÇAMENTO DE MOVIMENTO
+          </h2>
+          <p className="text-xs text-almox-aco mt-0.5">
+            Preencha os campos para escrituração contábil no livro de estoque.
+          </p>
+        </div>
+        <Stamp
+          label={operationMode === 'IN' ? 'ENTRADA' : operationMode === 'OUT' ? 'SAÍDA' : 'AJUSTE'}
+          variant={operationMode === 'IN' ? 'success' : operationMode === 'OUT' ? 'warning' : 'default'}
+          size="sm"
+          angle={-3}
+        />
       </div>
 
-      {/* 3 Botões Grandes de Operação: Entrada / Saída / Ajuste */}
-      <div className="grid grid-cols-3 gap-3 mb-6">
-        <button
-          type="button"
-          onClick={() => {
-            setOperationMode('IN');
-            setErrorMsg('');
-          }}
-          className={`flex flex-col items-center justify-center p-3.5 sm:p-4 rounded-2xl border-2 transition-all ${
-            operationMode === 'IN'
-              ? 'border-emerald-500 bg-emerald-50/80 text-emerald-800 shadow-sm'
-              : 'border-gray-200 hover:border-gray-300 text-gray-600 bg-gray-50/50'
-          }`}
-        >
-          <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center mb-1.5">
-            <ArrowDownLeft size={20} className="stroke-[2.5]" />
-          </div>
-          <span className="font-bold text-sm">Entrada</span>
-          <span className="text-[11px] text-gray-500 hidden sm:inline">Compras, devoluções</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setOperationMode('OUT');
-            setErrorMsg('');
-          }}
-          className={`flex flex-col items-center justify-center p-3.5 sm:p-4 rounded-2xl border-2 transition-all ${
-            operationMode === 'OUT'
-              ? 'border-amber-500 bg-amber-50/80 text-amber-800 shadow-sm'
-              : 'border-gray-200 hover:border-gray-300 text-gray-600 bg-gray-50/50'
-          }`}
-        >
-          <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center mb-1.5">
-            <ArrowUpRight size={20} className="stroke-[2.5]" />
-          </div>
-          <span className="font-bold text-sm">Saída</span>
-          <span className="text-[11px] text-gray-500 hidden sm:inline">Consumo, requisição</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setOperationMode('ADJUST');
-            setErrorMsg('');
-          }}
-          className={`flex flex-col items-center justify-center p-3.5 sm:p-4 rounded-2xl border-2 transition-all ${
-            operationMode === 'ADJUST'
-              ? 'border-purple-500 bg-purple-50/80 text-purple-900 shadow-sm'
-              : 'border-gray-200 hover:border-gray-300 text-gray-600 bg-gray-50/50'
-          }`}
-        >
-          <div className="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center mb-1.5">
-            <SlidersHorizontal size={18} className="stroke-[2.5]" />
-          </div>
-          <span className="font-bold text-sm">Ajuste / Balanço</span>
-          <span className="text-[11px] text-gray-500 hidden sm:inline">Contagem física</span>
-        </button>
-      </div>
-
-      {errorMsg && (
-        <div className="mb-5 flex items-center gap-2 p-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl animate-in fade-in">
-          <AlertCircle size={18} className="shrink-0 text-red-500" />
-          <span>{errorMsg}</span>
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Linha 1: Data e Seleção do Material */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
-              Data da Movimentação *
-            </label>
-            <input
-              type="date"
-              value={dateStr}
-              onChange={(e) => setDateStr(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 font-medium"
-              required
-            />
-          </div>
-
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
-              Material (com saldo atual) *
-            </label>
-            <select
-              value={materialId}
-              onChange={(e) => setMaterialId(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 font-medium"
-              required
-            >
-              {materials
-                .filter((m) => m.active)
-                .map((m) => {
-                  const comp = computedList.find((c) => c.material.id === m.id);
-                  return (
-                    <option key={m.id} value={m.id}>
-                      {m.code} - {m.name} | Saldo: {comp?.currentStock ?? 0} {m.unit} | Mín: {m.minStock}
-                    </option>
-                  );
-                })}
-            </select>
-          </div>
-        </div>
-
-        {/* Linha 2: Quantidade (ou Contagem Real para Ajuste) e Documento */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {operationMode === 'ADJUST' ? (
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                  Contagem Real Física ({selectedMaterial?.unit || 'un'}) *
-                </label>
-                <span className="text-[11px] text-purple-700 font-medium">
-                  Saldo Atual: {currentStock}
-                </span>
-              </div>
-              <input
-                type="number"
-                step={selectedMaterial && allowsDecimals(selectedMaterial.unit) ? '0.01' : '1'}
-                min="0"
-                value={realCount}
-                onChange={(e) => setRealCount(e.target.value)}
-                placeholder="Ex: 50"
-                className="w-full px-3.5 py-2.5 bg-white border border-purple-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 font-bold text-purple-950"
-                required
-              />
-            </div>
-          ) : (
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
-                Quantidade a Movimentar ({selectedMaterial?.unit || 'un'}) *
-              </label>
-              <input
-                type="number"
-                step={selectedMaterial && allowsDecimals(selectedMaterial.unit) ? '0.01' : '1'}
-                min="0.01"
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-                placeholder="0"
-                className="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 font-bold"
-                required
-              />
-            </div>
-          )}
-
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
-              Nº do Documento (NF / Requisição / Balanço)
-            </label>
-            <input
-              type="text"
-              value={document}
-              onChange={(e) => setDocument(e.target.value)}
-              placeholder={
-                operationMode === 'IN'
-                  ? 'Ex: NF-12845'
-                  : operationMode === 'OUT'
-                  ? 'Ex: REQ-084'
-                  : 'Ex: AUDITORIA-2026'
-              }
-              className="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500"
-            />
-          </div>
-        </div>
-
-        {/* Linha 3: Card de Projeção Dinâmica em Tempo Real */}
-        {selectedMaterial && (
-          <div
-            className={`p-4 rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
-              isExitBlocked
-                ? 'bg-red-50 border-red-200 text-red-900'
-                : 'bg-purple-50/70 border-purple-100 text-purple-950'
+      <div className="p-5 sm:p-7 space-y-6">
+        {/* 3 Modos de Operação em Botões Industriais */}
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setOperationMode('IN');
+              setErrorMsg('');
+            }}
+            className={`p-3 sm:p-4 text-left border transition-all ${
+              operationMode === 'IN'
+                ? 'border-2 border-almox-tinta bg-almox-papel shadow-[3px_3px_0_var(--almox-tinta)]'
+                : 'border-almox-linha bg-almox-papel-2 hover:border-almox-aco opacity-80'
             }`}
           >
-            <div>
-              <span className="text-xs text-gray-500 block">Saldo Atual no Sistema:</span>
-              <span className="text-base font-bold text-gray-800">
-                {currentStock} {selectedMaterial.unit}
+            <div className="flex items-center justify-between mb-2">
+              <span className="font-mono text-[10px] uppercase font-bold tracking-wider text-almox-status-ok">
+                [ TIPO 01 ]
               </span>
+              <Icon name="arrowDown" size={16} className="text-almox-status-ok" />
             </div>
+            <div className="font-display font-semibold text-sm sm:text-base text-almox-tinta uppercase">
+              Entrada
+            </div>
+            <div className="text-[11px] text-almox-aco hidden sm:block mt-0.5">
+              Compras e devoluções
+            </div>
+          </button>
 
-            {operationMode === 'ADJUST' ? (
-              <div className="text-xs sm:text-sm">
-                <span className="text-gray-500 block">Diferença a Lançar:</span>
-                <span
-                  className={`font-bold ${
-                    adjustDifference > 0
-                      ? 'text-emerald-700'
-                      : adjustDifference < 0
-                      ? 'text-amber-700'
-                      : 'text-gray-600'
-                  }`}
-                >
-                  {adjustDifference > 0 ? `+${adjustDifference} (Entrada por Sobra)` : ''}
-                  {adjustDifference < 0 ? `${adjustDifference} (Saída por Perda/Falta)` : ''}
-                  {adjustDifference === 0 ? 'Sem diferença (Saldo confere)' : ''}
-                </span>
-              </div>
-            ) : (
-              <div className="flex items-center gap-3">
-                <span className="text-gray-400 font-bold">→</span>
-                <div>
-                  <span className="text-xs text-gray-500 block">Novo Saldo Após Lançamento:</span>
-                  <span
-                    className={`text-base font-bold ${
-                      isExitBlocked
-                        ? 'text-red-600'
-                        : projectedStock < selectedMaterial.minStock
-                        ? 'text-amber-600'
-                        : 'text-emerald-700'
-                    }`}
-                  >
-                    {numQuantity > 0 ? projectedStock : currentStock} {selectedMaterial.unit}
-                  </span>
-                </div>
-              </div>
-            )}
+          <button
+            type="button"
+            onClick={() => {
+              setOperationMode('OUT');
+              setErrorMsg('');
+            }}
+            className={`p-3 sm:p-4 text-left border transition-all ${
+              operationMode === 'OUT'
+                ? 'border-2 border-almox-tinta bg-almox-papel shadow-[3px_3px_0_var(--almox-tinta)]'
+                : 'border-almox-linha bg-almox-papel-2 hover:border-almox-aco opacity-80'
+            }`}
+          >
+            <div className="flex items-center justify-between mb-2">
+              <span className="font-mono text-[10px] uppercase font-bold tracking-wider text-almox-saida">
+                [ TIPO 02 ]
+              </span>
+              <Icon name="arrowUp" size={16} className="text-almox-saida" />
+            </div>
+            <div className="font-display font-semibold text-sm sm:text-base text-almox-tinta uppercase">
+              Saída
+            </div>
+            <div className="text-[11px] text-almox-aco hidden sm:block mt-0.5">
+              Requisições e consumo
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setOperationMode('ADJUST');
+              setErrorMsg('');
+            }}
+            className={`p-3 sm:p-4 text-left border transition-all ${
+              operationMode === 'ADJUST'
+                ? 'border-2 border-almox-tinta bg-almox-papel shadow-[3px_3px_0_var(--almox-tinta)]'
+                : 'border-almox-linha bg-almox-papel-2 hover:border-almox-aco opacity-80'
+            }`}
+          >
+            <div className="flex items-center justify-between mb-2">
+              <span className="font-mono text-[10px] uppercase font-bold tracking-wider text-almox-aco">
+                [ TIPO 03 ]
+              </span>
+              <Icon name="sliders" size={16} className="text-almox-tinta" />
+            </div>
+            <div className="font-display font-semibold text-sm sm:text-base text-almox-tinta uppercase">
+              Ajuste
+            </div>
+            <div className="text-[11px] text-almox-aco hidden sm:block mt-0.5">
+              Contagem física e balanço
+            </div>
+          </button>
+        </div>
+
+        {errorMsg && (
+          <div className="p-3 bg-red-50 border-2 border-almox-status-critico text-almox-status-critico flex items-start gap-2.5 text-xs font-medium">
+            <Icon name="alert" size={16} className="shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold uppercase tracking-wider block">ERRO DE VALIDAÇÃO:</span>
+              <span>{errorMsg}</span>
+            </div>
           </div>
         )}
 
-        {/* Linha 4: Contraparte e Responsável */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
-              {operationMode === 'IN'
-                ? 'Fornecedor da Mercadoria'
-                : operationMode === 'OUT'
-                ? 'Setor / Destino'
-                : 'Motivo do Ajuste'}
-            </label>
-            <input
-              type="text"
-              value={counterparty}
-              onChange={(e) => setCounterparty(e.target.value)}
-              placeholder={
-                operationMode === 'IN'
-                  ? selectedMaterial?.defaultSupplier || 'Ex: Distribuidora Nacional'
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Data e Material */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold mb-1">
+                Data do Movimento *
+              </label>
+              <input
+                type="date"
+                value={dateStr}
+                onChange={(e) => setDateStr(e.target.value)}
+                className="w-full h-10 px-3 font-mono text-sm bg-almox-papel-2 border border-almox-tinta text-almox-tinta focus:outline-none focus:ring-1 focus:ring-almox-tinta"
+                required
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold mb-1">
+                Material Cadastrado *
+              </label>
+              <select
+                value={materialId}
+                onChange={(e) => setMaterialId(e.target.value)}
+                className="w-full h-10 px-3 font-mono text-xs sm:text-sm bg-almox-papel-2 border border-almox-tinta text-almox-tinta focus:outline-none focus:ring-1 focus:ring-almox-tinta"
+                required
+              >
+                {materials
+                  .filter((m) => m.active)
+                  .map((m) => {
+                    const comp = computedList.find((c) => c.material.id === m.id);
+                    return (
+                      <option key={m.id} value={m.id}>
+                        {m.code} - {m.name} | Saldo: {comp?.currentStock ?? 0} {m.unit} (Mín: {m.minStock})
+                      </option>
+                    );
+                  })}
+              </select>
+            </div>
+          </div>
+
+          {/* Quantidade ou Contagem Real & Documento */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {operationMode === 'ADJUST' ? (
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold">
+                    Contagem Física Real ({selectedMaterial?.unit || 'un'}) *
+                  </label>
+                  <span className="font-mono text-[11px] text-almox-aco">
+                    Atual: <strong>{currentStock}</strong>
+                  </span>
+                </div>
+                <input
+                  type="number"
+                  step={selectedMaterial && allowsDecimals(selectedMaterial.unit) ? '0.01' : '1'}
+                  min="0"
+                  value={realCount}
+                  onChange={(e) => setRealCount(e.target.value)}
+                  placeholder="Ex: 50"
+                  className="w-full h-10 px-3 font-mono text-sm font-bold bg-almox-papel-2 border-2 border-almox-tinta text-almox-tinta focus:outline-none"
+                  required
+                />
+              </div>
+            ) : (
+              <div>
+                <label className="block font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold mb-1">
+                  Quantidade a Movimentar ({selectedMaterial?.unit || 'un'}) *
+                </label>
+                <input
+                  type="number"
+                  step={selectedMaterial && allowsDecimals(selectedMaterial.unit) ? '0.01' : '1'}
+                  min="0.01"
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                  placeholder="0"
+                  className="w-full h-10 px-3 font-mono text-base font-bold bg-almox-papel-2 border-2 border-almox-tinta text-almox-tinta focus:outline-none"
+                  required
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="block font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold mb-1">
+                Documento de Origem (NF / Requisição / Balanço)
+              </label>
+              <input
+                type="text"
+                value={document}
+                onChange={(e) => setDocument(e.target.value)}
+                placeholder={
+                  operationMode === 'IN'
+                    ? 'Ex: NF-12845'
+                    : operationMode === 'OUT'
+                    ? 'Ex: REQ-084'
+                    : 'Ex: AUDITORIA-2026'
+                }
+                className="w-full h-10 px-3 font-mono text-sm bg-almox-papel-2 border border-almox-tinta text-almox-tinta focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {/* Faixa de Projeção Dinâmica em Papel Pautado */}
+          {selectedMaterial && (
+            <div
+              className={`p-3.5 border-2 ${
+                isExitBlocked
+                  ? 'border-almox-status-critico bg-red-50/50'
+                  : 'border-almox-tinta bg-almox-papel'
+              } flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 font-mono text-xs`}
+            >
+              <div>
+                <span className="text-[10px] uppercase font-bold text-almox-aco block">
+                  SALDO ATUAL EM SISTEMA
+                </span>
+                <span className="font-bold text-sm text-almox-tinta tabular-nums">
+                  {formatNumber(currentStock)} {selectedMaterial.unit}
+                </span>
+              </div>
+
+              {operationMode === 'ADJUST' ? (
+                <div className="text-right sm:text-left">
+                  <span className="text-[10px] uppercase font-bold text-almox-aco block">
+                    DIFERENÇA DE BALANÇO A REGISTRAR
+                  </span>
+                  <span
+                    className={`font-bold text-sm tabular-nums ${
+                      adjustDifference > 0
+                        ? 'text-almox-status-ok'
+                        : adjustDifference < 0
+                        ? 'text-almox-status-critico'
+                        : 'text-almox-aco'
+                    }`}
+                  >
+                    {adjustDifference > 0 ? `+${formatNumber(adjustDifference)} (Sobra apurada)` : ''}
+                    {adjustDifference < 0 ? `${formatNumber(adjustDifference)} (Perda/falta apurada)` : ''}
+                    {adjustDifference === 0 ? 'Sem divergência (Saldo conferido)' : ''}
+                  </span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-3">
+                  <span className="text-almox-aco font-bold">→</span>
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-almox-aco block">
+                      SALDO APÓS LANÇAMENTO
+                    </span>
+                    <span
+                      className={`font-bold text-sm tabular-nums ${
+                        isExitBlocked
+                          ? 'text-almox-status-critico font-black'
+                          : projectedStock < selectedMaterial.minStock
+                          ? 'text-almox-status-baixo'
+                          : 'text-almox-status-ok'
+                      }`}
+                    >
+                      {numQuantity > 0 ? formatNumber(projectedStock) : formatNumber(currentStock)}{' '}
+                      {selectedMaterial.unit}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Contraparte e Responsável */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold mb-1">
+                {operationMode === 'IN'
+                  ? 'Fornecedor da Mercadoria'
                   : operationMode === 'OUT'
-                  ? 'Ex: Manutenção Elétrica'
-                  : 'Ex: Inventário Trimestral'
-              }
-              className="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500"
-            />
+                  ? 'Setor / Destino'
+                  : 'Motivo do Ajuste'}
+              </label>
+              <input
+                type="text"
+                value={counterparty}
+                onChange={(e) => setCounterparty(e.target.value)}
+                placeholder={
+                  operationMode === 'IN'
+                    ? selectedMaterial?.defaultSupplier || 'Ex: Distribuidora Nacional'
+                    : operationMode === 'OUT'
+                    ? 'Ex: Manutenção Elétrica'
+                    : 'Ex: Inventário Físico Trimestral'
+                }
+                className="w-full h-10 px-3 text-sm bg-almox-papel-2 border border-almox-tinta text-almox-tinta focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold mb-1">
+                Responsável pelo Lançamento *
+              </label>
+              <input
+                type="text"
+                value={responsible}
+                onChange={(e) => setResponsible(e.target.value)}
+                className="w-full h-10 px-3 text-sm font-medium bg-almox-papel-2 border border-almox-tinta text-almox-tinta focus:outline-none"
+                required
+              />
+            </div>
           </div>
 
+          {/* Observações */}
           <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
-              Responsável pelo Lançamento *
+            <label className="block font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold mb-1">
+              Observações e Justificativas de Auditoria
             </label>
             <input
               type="text"
-              value={responsible}
-              onChange={(e) => setResponsible(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 font-medium"
-              required
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Ex: Mercadoria recebida sob empenho nº 442..."
+              className="w-full h-10 px-3 text-sm bg-almox-papel-2 border border-almox-linha text-almox-tinta focus:border-almox-tinta focus:outline-none"
             />
           </div>
-        </div>
 
-        {/* Observações */}
-        <div>
-          <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
-            Observações e Justificativas
-          </label>
-          <input
-            type="text"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Ex: Nota emitida sob empenho nº 442..."
-            className="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500"
-          />
-        </div>
-
-        {/* Botão de Envio */}
-        <div className="pt-4 flex items-center justify-end">
-          <button
-            type="submit"
-            disabled={isExitBlocked}
-            className={`w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-3 rounded-xl font-bold text-white shadow-md transition-all ${
-              isExitBlocked
-                ? 'bg-gray-400 cursor-not-allowed'
-                : operationMode === 'IN'
-                ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20'
-                : operationMode === 'OUT'
-                ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/20'
-                : 'bg-sige-purple hover:bg-purple-800 shadow-purple-600/20'
-            }`}
-          >
-            <CheckCircle2 size={18} />
-            <span>
+          {/* Ação de Envio */}
+          <div className="pt-4 border-t border-almox-linha flex items-center justify-end">
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              disabled={isExitBlocked}
+              isLoading={isSubmitting}
+              icon="check"
+              className="w-full sm:w-auto"
+            >
               {operationMode === 'IN'
-                ? 'Confirmar Lançamento de Entrada'
+                ? 'CONFIRMAR ENTRADA'
                 : operationMode === 'OUT'
-                ? 'Confirmar Lançamento de Saída'
-                : 'Confirmar Ajuste de Balanço'}
-            </span>
-          </button>
-        </div>
-      </form>
+                ? 'CONFIRMAR SAÍDA'
+                : 'CONFIRMAR AJUSTE DE BALANÇO'}
+            </Button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 };

@@ -3,17 +3,8 @@ import { useInventoryStore } from '../../store/useInventoryStore';
 import { Movement } from '../../types';
 import { formatDateTime, formatNumber } from '../../lib/formatters';
 import { ConfirmDialog } from '../common/ConfirmDialog';
-import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  SlidersHorizontal,
-  Trash2,
-  Search,
-  Calendar,
-  X,
-  ChevronLeft,
-  ChevronRight,
-} from 'lucide-react';
+import { Icon } from '../common/Icon';
+import { Badge } from '../ui/Badge';
 
 export const MovementHistory: React.FC = () => {
   const movements = useInventoryStore((state) => state.movements);
@@ -84,11 +75,13 @@ export const MovementHistory: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      {/* Barra de Filtros */}
-      <div className="bg-white p-4 rounded-2xl shadow-sige border border-gray-100 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-        {/* Busca */}
-        <div className="relative flex-1 min-w-[200px]">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+      {/* Barra de Filtros Técnica */}
+      <div className="bg-almox-papel-2 border border-almox-tinta p-4 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+        {/* Busca com ícone */}
+        <div className="relative flex-1 min-w-[220px]">
+          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-almox-aco pointer-events-none">
+            <Icon name="magnifyingGlass" size={15} />
+          </span>
           <input
             type="text"
             value={searchTerm}
@@ -96,8 +89,8 @@ export const MovementHistory: React.FC = () => {
               setSearchTerm(e.target.value);
               setCurrentPage(1);
             }}
-            placeholder="Buscar por documento, fornecedor, destino..."
-            className="w-full pl-9 pr-3.5 py-2 text-xs sm:text-sm bg-gray-50/70 border border-gray-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+            placeholder="Buscar por doc, fornecedor, destino ou item..."
+            className="w-full h-9 pl-9 pr-8 text-xs bg-almox-papel border border-almox-linha text-almox-tinta focus:border-almox-tinta focus:outline-none"
           />
           {searchTerm && (
             <button
@@ -105,9 +98,9 @@ export const MovementHistory: React.FC = () => {
                 setSearchTerm('');
                 setCurrentPage(1);
               }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-almox-aco hover:text-almox-tinta"
             >
-              <X size={14} />
+              <Icon name="x" size={13} />
             </button>
           )}
         </div>
@@ -121,12 +114,12 @@ export const MovementHistory: React.FC = () => {
               setSelectedMaterialId(e.target.value);
               setCurrentPage(1);
             }}
-            className="py-1.5 px-2.5 bg-gray-50/70 border border-gray-200 rounded-xl text-xs sm:text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-500 max-w-[200px] truncate"
+            className="h-9 px-2.5 bg-almox-papel border border-almox-linha text-xs font-mono text-almox-tinta focus:border-almox-tinta focus:outline-none max-w-[190px] truncate"
           >
             <option value="TODOS">Todos Materiais</option>
             {materials.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.code} - {m.name}
+                [{m.code}] {m.name}
               </option>
             ))}
           </select>
@@ -138,17 +131,16 @@ export const MovementHistory: React.FC = () => {
               setTypeFilter(e.target.value as 'TODOS' | 'IN' | 'OUT' | 'ADJUST');
               setCurrentPage(1);
             }}
-            className="py-1.5 px-2.5 bg-gray-50/70 border border-gray-200 rounded-xl text-xs sm:text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-500"
+            className="h-9 px-2.5 bg-almox-papel border border-almox-linha text-xs uppercase font-display font-semibold text-almox-tinta focus:border-almox-tinta focus:outline-none"
           >
             <option value="TODOS">Todos os Tipos</option>
-            <option value="IN">Apenas Entradas</option>
-            <option value="OUT">Apenas Saídas</option>
-            <option value="ADJUST">Apenas Ajustes</option>
+            <option value="IN">Entradas</option>
+            <option value="OUT">Saídas</option>
+            <option value="ADJUST">Ajustes</option>
           </select>
 
           {/* Período */}
-          <div className="flex items-center gap-1.5 bg-gray-50/70 px-2 py-1 rounded-xl border border-gray-200 text-xs">
-            <Calendar size={13} className="text-gray-400" />
+          <div className="flex items-center gap-1.5 bg-almox-papel px-2.5 h-9 border border-almox-linha font-mono text-xs">
             <input
               type="date"
               value={startDateStr}
@@ -156,9 +148,9 @@ export const MovementHistory: React.FC = () => {
                 setStartDateStr(e.target.value);
                 setCurrentPage(1);
               }}
-              className="bg-transparent text-xs text-gray-700 focus:outline-none"
+              className="bg-transparent text-xs text-almox-tinta focus:outline-none"
             />
-            <span className="text-gray-400">até</span>
+            <span className="text-almox-aco text-[11px]">ATÉ</span>
             <input
               type="date"
               value={endDateStr}
@@ -166,7 +158,7 @@ export const MovementHistory: React.FC = () => {
                 setEndDateStr(e.target.value);
                 setCurrentPage(1);
               }}
-              className="bg-transparent text-xs text-gray-700 focus:outline-none"
+              className="bg-transparent text-xs text-almox-tinta focus:outline-none"
             />
             {(startDateStr || endDateStr) && (
               <button
@@ -175,37 +167,37 @@ export const MovementHistory: React.FC = () => {
                   setEndDateStr('');
                   setCurrentPage(1);
                 }}
-                className="p-0.5 text-gray-400 hover:text-gray-600 rounded"
+                className="text-almox-aco hover:text-almox-tinta"
                 title="Limpar período"
               >
-                <X size={12} />
+                <Icon name="x" size={12} />
               </button>
             )}
           </div>
         </div>
       </div>
 
-      {/* Tabela de Movimentações */}
-      <div className="bg-white rounded-2xl shadow-sige border border-gray-200/80 overflow-hidden">
+      {/* Tabela de Movimentações em Livro de Registro */}
+      <div className="bg-almox-papel-2 border border-almox-tinta overflow-hidden shadow-card">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs sm:text-sm">
+          <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-gray-100/80 border-b border-gray-200 text-gray-700 uppercase tracking-wider text-[11px] font-semibold">
-                <th className="py-3 px-4">Data / Hora</th>
-                <th className="py-3 px-3 text-center">Tipo</th>
-                <th className="py-3 px-3 font-mono">Documento</th>
-                <th className="py-3 px-4 min-w-[180px]">Material</th>
-                <th className="py-3 px-3 text-right">Quantidade</th>
-                <th className="py-3 px-4">Contraparte (Fornecedor/Destino)</th>
-                <th className="py-3 px-3">Responsável</th>
-                <th className="py-3 px-4">Observações</th>
-                <th className="py-3 px-3 text-center">Ações</th>
+              <tr className="bg-almox-papel border-b-2 border-almox-tinta font-mono text-[11px] font-bold text-almox-tinta uppercase">
+                <th className="py-2.5 px-3 whitespace-nowrap">DATA / HORA</th>
+                <th className="py-2.5 px-2.5 text-center">TIPO</th>
+                <th className="py-2.5 px-3">DOCUMENTO</th>
+                <th className="py-2.5 px-4 min-w-[190px] font-sans font-semibold">MATERIAL</th>
+                <th className="py-2.5 px-3 text-right">QUANTIDADE</th>
+                <th className="py-2.5 px-4 font-sans font-semibold">CONTRAPARTE</th>
+                <th className="py-2.5 px-3 font-sans font-semibold">RESPONSÁVEL</th>
+                <th className="py-2.5 px-4 font-sans font-semibold">OBSERVAÇÕES</th>
+                <th className="py-2.5 px-2.5 text-center">AÇÕES</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-almox-linha font-mono">
               {paginatedMovements.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-gray-500">
+                  <td colSpan={9} className="py-12 text-center text-almox-aco font-sans">
                     Nenhuma movimentação encontrada com os filtros selecionados.
                   </td>
                 </tr>
@@ -214,48 +206,45 @@ export const MovementHistory: React.FC = () => {
                   const mat = materialsMap.get(m.materialId);
 
                   return (
-                    <tr key={m.id} className="hover:bg-purple-50/20 transition-colors">
+                    <tr key={m.id} className="hover:bg-almox-papel transition-colors">
                       {/* Data / Hora */}
-                      <td className="py-3 px-4 whitespace-nowrap text-gray-600 text-xs tabular-nums">
+                      <td className="py-2.5 px-3 whitespace-nowrap text-almox-aco text-[11px] tabular-nums">
                         {formatDateTime(m.date)}
                       </td>
 
-                      {/* Tipo com badge */}
-                      <td className="py-3 px-3 text-center">
+                      {/* Tipo com badge industrial */}
+                      <td className="py-2.5 px-2.5 text-center">
                         {m.isAdjustment ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-purple-100 text-purple-800 border border-purple-200">
-                            <SlidersHorizontal size={11} />
-                            <span>Ajuste</span>
-                          </span>
+                          <Badge variant="neutral" size="sm">
+                            AJUSTE
+                          </Badge>
                         ) : m.type === 'IN' ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                            <ArrowDownLeft size={11} />
-                            <span>Entrada</span>
-                          </span>
+                          <Badge variant="success" size="sm">
+                            + ENTRADA
+                          </Badge>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200">
-                            <ArrowUpRight size={11} />
-                            <span>Saída</span>
-                          </span>
+                          <Badge variant="saida" size="sm">
+                            - SAÍDA
+                          </Badge>
                         )}
                       </td>
 
                       {/* Documento */}
-                      <td className="py-3 px-3 font-mono font-medium text-xs text-gray-800">
+                      <td className="py-2.5 px-3 font-bold text-almox-tinta">
                         {m.document}
                       </td>
 
                       {/* Material */}
-                      <td className="py-3 px-4">
-                        <span className="font-semibold text-gray-900 block">{mat?.name || 'Item Excluído'}</span>
-                        <span className="text-[11px] font-mono text-gray-400">{mat?.code}</span>
+                      <td className="py-2.5 px-4 font-sans">
+                        <span className="font-semibold text-almox-tinta block">{mat?.name || 'Item Excluído'}</span>
+                        <span className="text-[11px] font-mono text-almox-aco">[{mat?.code}]</span>
                       </td>
 
                       {/* Quantidade */}
-                      <td className="py-3 px-3 text-right font-bold text-sm tabular-nums">
+                      <td className="py-2.5 px-3 text-right font-bold text-sm tabular-nums">
                         <span
                           className={
-                            m.type === 'IN' ? 'text-emerald-700' : 'text-amber-700'
+                            m.type === 'IN' ? 'text-almox-status-ok' : 'text-almox-saida'
                           }
                         >
                           {m.type === 'IN' ? '+' : '-'}
@@ -264,24 +253,24 @@ export const MovementHistory: React.FC = () => {
                       </td>
 
                       {/* Contraparte */}
-                      <td className="py-3 px-4 text-gray-700">{m.counterparty}</td>
+                      <td className="py-2.5 px-4 font-sans text-almox-tinta">{m.counterparty}</td>
 
                       {/* Responsável */}
-                      <td className="py-3 px-3 text-gray-600">{m.responsible}</td>
+                      <td className="py-2.5 px-3 font-sans text-almox-aco">{m.responsible}</td>
 
                       {/* Observações */}
-                      <td className="py-3 px-4 text-xs text-gray-500 max-w-xs truncate" title={m.notes}>
+                      <td className="py-2.5 px-4 font-sans text-xs text-almox-aco max-w-xs truncate" title={m.notes}>
                         {m.notes || '-'}
                       </td>
 
                       {/* Excluir */}
-                      <td className="py-3 px-3 text-center">
+                      <td className="py-2.5 px-2.5 text-center">
                         <button
                           onClick={() => setMovementToDelete(m)}
-                          className="p-1 rounded-lg text-gray-400 hover:text-red-700 hover:bg-red-50 transition-colors"
+                          className="p-1.5 border border-transparent hover:border-almox-status-critico text-almox-aco hover:text-almox-status-critico bg-transparent transition-colors"
                           title="Excluir movimentação e recalcular saldos"
                         >
-                          <Trash2 size={15} />
+                          <Icon name="trash" size={14} />
                         </button>
                       </td>
                     </tr>
@@ -293,23 +282,23 @@ export const MovementHistory: React.FC = () => {
         </div>
 
         {/* Rodapé da tabela com paginação */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 bg-gray-50/70 border-t border-gray-200 text-xs text-gray-600">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 bg-almox-papel border-t border-almox-tinta text-xs font-mono text-almox-aco">
           <div className="flex items-center gap-2">
-            <span>Linhas por página:</span>
+            <span className="font-sans uppercase text-[11px] font-semibold">Linhas por página:</span>
             <select
               value={pageSize}
               onChange={(e) => {
                 setPageSize(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="py-1 px-2 border border-gray-300 rounded-lg bg-white font-medium text-xs focus:ring-1 focus:ring-purple-500"
+              className="h-7 px-2 border border-almox-linha bg-almox-papel-2 text-almox-tinta font-mono text-xs focus:outline-none"
             >
               <option value="25">25</option>
               <option value="50">50</option>
               <option value="100">100</option>
               <option value="-1">Todas ({totalItems})</option>
             </select>
-            <span className="text-gray-400">|</span>
+            <span className="text-almox-linha">|</span>
             <span className="tabular-nums">
               Exibindo {totalItems > 0 ? (currentPage - 1) * effectivePageSize + 1 : 0} -{' '}
               {Math.min(currentPage * effectivePageSize, totalItems)} de {totalItems} movimentações
@@ -320,21 +309,19 @@ export const MovementHistory: React.FC = () => {
             <button
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={currentPage <= 1}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-40 disabled:pointer-events-none font-medium transition-colors"
+              className="h-7 px-2.5 border border-almox-linha bg-almox-papel-2 text-almox-tinta hover:border-almox-tinta disabled:opacity-40 disabled:pointer-events-none font-bold uppercase text-[10px] tracking-wider transition-colors"
             >
-              <ChevronLeft size={14} />
-              <span>Anterior</span>
+              Anterior
             </button>
-            <span className="px-2 font-semibold text-gray-800 tabular-nums">
-              {currentPage} de {totalPages}
+            <span className="px-2 font-bold text-almox-tinta tabular-nums">
+              {currentPage} / {totalPages}
             </span>
             <button
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={currentPage >= totalPages}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-40 disabled:pointer-events-none font-medium transition-colors"
+              className="h-7 px-2.5 border border-almox-linha bg-almox-papel-2 text-almox-tinta hover:border-almox-tinta disabled:opacity-40 disabled:pointer-events-none font-bold uppercase text-[10px] tracking-wider transition-colors"
             >
-              <span>Próxima</span>
-              <ChevronRight size={14} />
+              Próxima
             </button>
           </div>
         </div>
@@ -344,7 +331,7 @@ export const MovementHistory: React.FC = () => {
       {movementToDelete && (
         <ConfirmDialog
           isOpen={!!movementToDelete}
-          title="Excluir Movimentação"
+          title="Excluir Lançamento Contábil"
           message={`Tem certeza que deseja excluir este lançamento de ${
             movementToDelete.type === 'IN' ? 'Entrada' : 'Saída'
           } de ${movementToDelete.quantity} unidades (Doc: ${
