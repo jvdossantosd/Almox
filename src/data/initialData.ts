@@ -1,7 +1,7 @@
 import { Material, Movement, PurchaseRequest, Settings, AuditEntry } from '../types';
 
 export const initialSettings: Settings = {
-  systemName: 'EstoqueLite',
+  systemName: 'Almox',
   companyName: 'TechLog Soluções & Materiais Ltda.',
   logo: '',
   replenishFactor: 2,

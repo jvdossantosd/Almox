@@ -10,10 +10,6 @@ import {
   PurchaseStatus,
   PurchaseItem,
 } from '../types';
-import {
-  PurchaseStatusBadge,
-  PriorityBadge,
-} from '../components/common/StatusBadge';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { Modal } from '../components/common/Modal';
 import { exportPurchaseRequestToExcel } from '../lib/excel';
@@ -26,22 +22,12 @@ import {
   formatPurchaseSummaryForCopy,
 } from '../lib/formatters';
 import { groupItemsBySupplier } from '../lib/calculations';
-import {
-  Plus,
-  Search,
-  Printer,
-  FileSpreadsheet,
-  Copy,
-  Trash2,
-  Edit,
-  CheckCircle2,
-  Truck,
-  Sparkles,
-  Building2,
-  X,
-  MessageSquareShare,
-  Layers,
-} from 'lucide-react';
+import { PageHeader } from '../components/layout/PageHeader';
+import { Button } from '../components/ui/Button';
+import { Icon } from '../components/common/Icon';
+import { Stamp, StampVariant } from '../components/ui/Stamp';
+import { Badge } from '../components/ui/Badge';
+import { PurchaseTrack } from '../components/purchase/PurchaseTrack';
 
 export const PurchasePage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -191,7 +177,7 @@ export const PurchasePage: React.FC = () => {
       showToast('Todos os itens abaixo do mínimo já estão nesta solicitação ou não há itens em alerta.', 'info');
     } else {
       setItems((prev) => [...prev, ...newItems]);
-      showToast(`${newItems.length} itens abaixo do mínimo adicionados!`);
+      showToast(`${newItems.length} itens abaixo do mínimo adicionados!`, 'success');
     }
   };
 
@@ -250,6 +236,7 @@ export const PurchasePage: React.FC = () => {
           status,
           items,
         });
+        showToast('Solicitação de compra atualizada com sucesso!', 'success');
       } else {
         addPurchaseRequest({
           date: `${dateStr}T${new Date().toTimeString().slice(0, 8)}`,
@@ -262,6 +249,7 @@ export const PurchasePage: React.FC = () => {
           status,
           items,
         });
+        showToast('Nova solicitação de compra criada com sucesso!', 'success');
       }
 
       setMode('list');
@@ -371,52 +359,64 @@ export const PurchasePage: React.FC = () => {
     });
   }, [purchases, searchTerm, statusFilter]);
 
+  const getPriorityBadgeVariant = (p: PurchasePriority): 'warning' | 'danger' | 'neutral' => {
+    if (p === 'Urgente') return 'danger';
+    if (p === 'Normal') return 'neutral';
+    return 'neutral';
+  };
+
+  const getStatusStampVariant = (st: PurchaseStatus): StampVariant => {
+    if (st === 'Recebida') return 'ok';
+    if (st === 'Aprovada' || st === 'Comprada') return 'aprovada';
+    if (st === 'Cancelada') return 'cancelada';
+    return 'rascunho';
+  };
+
   return (
-    <div className="space-y-5 animate-in fade-in duration-150">
+    <div className="space-y-6">
       {/* MODO LISTA DE SOLICITAÇÕES */}
       {mode === 'list' ? (
         <>
-          {/* Cabeçalho da Lista */}
-          <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-sige border border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-gray-900 font-display">
-                Solicitações de Compra
-              </h1>
-              <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-                Controle de requisições oficiais, aprovações e recebimento de mercadorias
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 flex-wrap">
-              <button
-                onClick={handleGenerateBySupplier}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-900 text-xs sm:text-sm font-semibold transition-colors"
-                title="Gera uma solicitação separada para cada fornecedor dos itens com reposição necessária"
-              >
-                <Layers size={16} className="text-purple-700" />
-                <span>Gerar por Fornecedor (Auto)</span>
-              </button>
-
-              <button
-                onClick={handleCreateNew}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-sige-purple text-white hover:bg-purple-800 text-xs sm:text-sm font-semibold shadow-md transition-colors"
-              >
-                <Plus size={16} />
-                <span>Nova Solicitação</span>
-              </button>
-            </div>
-          </div>
+          <PageHeader
+            title="SOLICITAÇÕES DE COMPRA"
+            subtitle="CONTROLE DE REQUISIÇÕES, TRAMITAÇÃO EM 5 ESTAÇÕES E RECEBIMENTO"
+            stamp="SUPRIMENTOS"
+            contextLine={`${filteredPurchases.length} solicitações cadastradas`}
+            actions={
+              <>
+                <Button
+                  variant="secondary"
+                  size="md"
+                  onClick={handleGenerateBySupplier}
+                  icon="tray"
+                  title="Gera uma solicitação separada para cada fornecedor dos itens com reposição necessária"
+                >
+                  GERAR POR FORNECEDOR (AUTO)
+                </Button>
+                <Button
+                  variant="primary"
+                  size="md"
+                  onClick={handleCreateNew}
+                  icon="plus"
+                >
+                  NOVA SOLICITAÇÃO
+                </Button>
+              </>
+            }
+          />
 
           {/* Barra de Filtros */}
-          <div className="bg-white p-4 rounded-2xl shadow-sige border border-gray-100 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+          <div className="bg-almox-papel-2 border border-almox-tinta p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
             <div className="relative flex-1 max-w-md">
-              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-almox-aco pointer-events-none">
+                <Icon name="search" size={15} />
+              </span>
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Buscar por número, solicitante, departamento..."
-                className="w-full pl-9 pr-3.5 py-2 text-xs sm:text-sm bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full h-9 pl-9 pr-3 text-xs bg-almox-papel border border-almox-linha font-mono text-almox-tinta focus:border-almox-tinta focus:outline-none"
               />
             </div>
 
@@ -424,7 +424,7 @@ export const PurchasePage: React.FC = () => {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as 'TODOS' | PurchaseStatus)}
-                className="py-2 px-3 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="h-9 px-3 bg-almox-papel border border-almox-linha text-xs uppercase font-display font-semibold text-almox-tinta focus:border-almox-tinta focus:outline-none"
               >
                 <option value="TODOS">Todos os Status</option>
                 <option value="Rascunho">Rascunho</option>
@@ -438,25 +438,25 @@ export const PurchasePage: React.FC = () => {
           </div>
 
           {/* Tabela de Solicitações */}
-          <div className="bg-white rounded-2xl shadow-sige border border-gray-200/80 overflow-hidden">
+          <div className="bg-almox-papel-2 border border-almox-tinta overflow-hidden shadow-card">
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs sm:text-sm">
+              <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-gray-100/80 border-b border-gray-200 text-gray-700 uppercase tracking-wider text-[11px] font-semibold">
-                    <th className="py-3.5 px-4 font-mono">Número</th>
-                    <th className="py-3.5 px-3">Data</th>
-                    <th className="py-3.5 px-4">Solicitante / Setor</th>
-                    <th className="py-3.5 px-3">Prioridade</th>
-                    <th className="py-3.5 px-3 text-center">Itens</th>
-                    <th className="py-3.5 px-4 text-right">Valor Estimado</th>
-                    <th className="py-3.5 px-4 text-center">Status</th>
-                    <th className="py-3.5 px-4 text-center">Fluxo / Ações</th>
+                  <tr className="bg-almox-papel border-b-2 border-almox-tinta text-almox-tinta uppercase font-mono text-[11px] font-bold">
+                    <th className="py-2.5 px-3">NÚMERO</th>
+                    <th className="py-2.5 px-3">DATA</th>
+                    <th className="py-2.5 px-4 font-sans font-semibold">SOLICITANTE / SETOR</th>
+                    <th className="py-2.5 px-3">PRIORIDADE</th>
+                    <th className="py-2.5 px-3 text-center">ITENS</th>
+                    <th className="py-2.5 px-4 text-right">VALOR ESTIMADO</th>
+                    <th className="py-2.5 px-4">TRAMITAÇÃO (TRILHO)</th>
+                    <th className="py-2.5 px-4 text-center">AÇÕES</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
+                <tbody className="divide-y divide-almox-linha font-mono">
                   {filteredPurchases.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="py-12 text-center text-gray-500">
+                      <td colSpan={8} className="py-12 text-center text-almox-aco font-sans">
                         Nenhuma solicitação de compra encontrada.
                       </td>
                     </tr>
@@ -468,55 +468,57 @@ export const PurchasePage: React.FC = () => {
                       );
 
                       return (
-                        <tr key={req.id} className="hover:bg-purple-50/20 transition-colors">
-                          <td className="py-3 px-4 font-mono font-bold text-purple-950">
+                        <tr key={req.id} className="hover:bg-almox-papel transition-colors">
+                          <td className="py-3 px-3 font-bold text-almox-tinta">
                             {req.number}
                           </td>
-                          <td className="py-3 px-3 text-gray-600 whitespace-nowrap">
+                          <td className="py-3 px-3 text-almox-aco whitespace-nowrap tabular-nums">
                             {formatDate(req.date)}
                           </td>
-                          <td className="py-3 px-4">
-                            <span className="font-semibold text-gray-900 block">{req.requester}</span>
-                            <span className="text-[11px] text-gray-400">{req.department}</span>
+                          <td className="py-3 px-4 font-sans">
+                            <span className="font-semibold text-almox-tinta block">{req.requester}</span>
+                            <span className="text-[11px] text-almox-aco font-mono uppercase">{req.department}</span>
                           </td>
                           <td className="py-3 px-3">
-                            <PriorityBadge priority={req.priority} />
+                            <Badge variant={getPriorityBadgeVariant(req.priority)} size="xs">
+                              {req.priority.toUpperCase()}
+                            </Badge>
                           </td>
-                          <td className="py-3 px-3 text-center font-bold text-gray-700">
+                          <td className="py-3 px-3 text-center font-bold text-almox-tinta">
                             {req.items.length}
                           </td>
-                          <td className="py-3 px-4 text-right font-bold text-gray-900">
+                          <td className="py-3 px-4 text-right font-bold text-almox-tinta tabular-nums">
                             {formatCurrency(totalVal)}
                           </td>
-                          <td className="py-3 px-4 text-center">
-                            <PurchaseStatusBadge status={req.status} />
+                          <td className="py-3 px-4">
+                            <PurchaseTrack currentStatus={req.status} compact />
                           </td>
                           <td className="py-3 px-4 text-center">
-                            <div className="flex items-center justify-center gap-1.5">
-                              {/* Botões do Fluxo de Status */}
+                            <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                              {/* Botões de Avanço de Status Industrial */}
                               {req.status === 'Rascunho' && (
                                 <button
                                   onClick={() => handleAdvanceStatus(req, 'Enviada')}
-                                  className="px-2 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 rounded-lg text-xs font-semibold"
-                                  title="Enviar para aprovação"
+                                  className="h-7 px-2 border border-almox-linha bg-almox-papel hover:border-almox-tinta text-[10px] uppercase font-bold tracking-wider text-almox-tinta transition-colors"
+                                  title="Enviar para aprovação da diretoria"
                                 >
-                                  Enviar
+                                  Enviar →
                                 </button>
                               )}
                               {req.status === 'Enviada' && (
                                 <button
                                   onClick={() => handleAdvanceStatus(req, 'Aprovada')}
-                                  className="px-2 py-1 bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200 rounded-lg text-xs font-semibold"
+                                  className="h-7 px-2 border border-almox-status-ok bg-almox-papel hover:bg-[#2F7D4F]/10 text-[10px] uppercase font-bold tracking-wider text-almox-status-ok transition-colors"
                                   title="Aprovar solicitação"
                                 >
-                                  Aprovar
+                                  Aprovar ✓
                                 </button>
                               )}
                               {req.status === 'Aprovada' && (
                                 <button
                                   onClick={() => handleAdvanceStatus(req, 'Comprada')}
-                                  className="px-2 py-1 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 rounded-lg text-xs font-semibold"
-                                  title="Marcar como comprada"
+                                  className="h-7 px-2 border border-almox-tinta bg-almox-sinal text-[10px] uppercase font-bold tracking-wider text-almox-tinta transition-colors"
+                                  title="Marcar como comprada / pedido emitido"
                                 >
                                   Comprar
                                 </button>
@@ -524,55 +526,55 @@ export const PurchasePage: React.FC = () => {
                               {req.status === 'Comprada' && (
                                 <button
                                   onClick={() => handleAdvanceStatus(req, 'Recebida')}
-                                  className="px-2 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 rounded-lg text-xs font-semibold"
+                                  className="h-7 px-2 border border-almox-status-ok bg-almox-status-ok text-white text-[10px] uppercase font-bold tracking-wider shadow-xs transition-colors"
                                   title="Marcar como recebida e dar entrada no estoque"
                                 >
                                   Receber
                                 </button>
                               )}
 
-                              {/* Ações: Ver/Editar, Duplicar, Excel, Excluir */}
+                              {/* Ações Técnicas */}
                               <button
                                 onClick={() => handleEditPurchase(req)}
-                                className="p-1 rounded-lg text-gray-400 hover:text-purple-700 hover:bg-purple-50"
+                                className="p-1.5 text-almox-aco hover:text-almox-tinta transition-colors"
                                 title="Ver / Editar documento oficial"
                               >
-                                <Edit size={15} />
+                                <Icon name="edit" size={15} />
                               </button>
 
                               <button
                                 onClick={() => duplicatePurchaseRequest(req.id)}
-                                className="p-1 rounded-lg text-gray-400 hover:text-blue-700 hover:bg-blue-50"
+                                className="p-1.5 text-almox-aco hover:text-almox-tinta transition-colors"
                                 title="Duplicar solicitação"
                               >
-                                <Copy size={15} />
+                                <Icon name="clipboard" size={15} />
                               </button>
 
                               <button
                                 onClick={() =>
                                   exportPurchaseRequestToExcel(req, materialsMap)
                                 }
-                                className="p-1 rounded-lg text-gray-400 hover:text-emerald-700 hover:bg-emerald-50"
+                                className="p-1.5 text-almox-aco hover:text-almox-status-ok transition-colors"
                                 title="Exportar para Excel"
                               >
-                                <FileSpreadsheet size={15} />
+                                <Icon name="excel" size={15} />
                               </button>
 
                               <button
                                 onClick={() => handleCopySummary(req)}
-                                className="p-1 rounded-lg text-gray-400 hover:text-emerald-600 hover:bg-emerald-50"
+                                className="p-1.5 text-almox-aco hover:text-almox-tinta transition-colors"
                                 title="Copiar resumo formatado para WhatsApp ou E-mail"
                               >
-                                <MessageSquareShare size={15} />
+                                <Icon name="share" size={15} />
                               </button>
 
                               {req.status !== 'Recebida' && (
                                 <button
                                   onClick={() => setPurchaseToDelete(req)}
-                                  className="p-1 rounded-lg text-gray-400 hover:text-red-700 hover:bg-red-50"
+                                  className="p-1.5 text-almox-aco hover:text-almox-status-critico transition-colors"
                                   title="Excluir solicitação"
                                 >
-                                  <Trash2 size={15} />
+                                  <Icon name="trash" size={15} />
                                 </button>
                               )}
                             </div>
@@ -585,45 +587,48 @@ export const PurchasePage: React.FC = () => {
               </table>
             </div>
 
-            <div className="bg-gray-50 px-4 py-3 border-t border-gray-200 text-xs text-gray-500">
-              {filteredPurchases.length} solicitações cadastradas
+            <div className="bg-almox-papel px-4 py-2.5 border-t border-almox-tinta font-mono text-xs text-almox-aco">
+              TOTAL: <strong className="text-almox-tinta">{filteredPurchases.length}</strong> SOLICITAÇÕES
             </div>
           </div>
         </>
       ) : (
         /* MODO EDITOR EM FORMATO DE DOCUMENTO OFICIAL A4 */
-        <div className="space-y-5">
+        <div className="space-y-6">
           {/* Barra Superior do Documento (Ações) */}
-          <div className="bg-white p-4 rounded-2xl shadow-sige border border-gray-100 flex flex-wrap items-center justify-between gap-3 print:hidden">
-            <button
+          <div className="bg-almox-papel-2 border border-almox-tinta p-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => setMode('list')}
-              className="text-xs sm:text-sm font-semibold text-gray-600 hover:text-gray-900 flex items-center gap-1.5"
+              icon="arrow-left"
             >
-              ← Voltar para a lista
-            </button>
+              VOLTAR PARA A LISTA
+            </Button>
 
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={handleAddBelowMinItems}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200 text-xs font-semibold transition-colors"
+                icon="plus"
                 title="Adiciona todos os materiais em alerta com quantidade sugerida"
               >
-                <Sparkles size={15} />
-                <span>Adicionar itens abaixo do mínimo</span>
-              </button>
+                ADICIONAR ITENS ABAIXO DO MÍNIMO
+              </Button>
 
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={() => window.print()}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 text-xs font-semibold transition-colors"
+                icon="print"
               >
-                <Printer size={15} />
-                <span>Imprimir A4</span>
-              </button>
+                IMPRIMIR A4
+              </Button>
 
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={() => {
                   if (activePurchaseId) {
                     const req = purchases.find((p) => p.id === activePurchaseId);
@@ -632,14 +637,14 @@ export const PurchasePage: React.FC = () => {
                     handleSaveDocument();
                   }
                 }}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 text-xs font-semibold transition-colors"
+                icon="excel"
               >
-                <FileSpreadsheet size={15} className="text-emerald-600" />
-                <span>Excel</span>
-              </button>
+                EXCEL
+              </Button>
 
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={() => {
                   const reqToCopy: PurchaseRequest = {
                     id: activePurchaseId || 'temp',
@@ -656,56 +661,72 @@ export const PurchasePage: React.FC = () => {
                   };
                   handleCopySummary(reqToCopy);
                 }}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 text-xs font-semibold transition-colors"
+                icon="share"
                 title="Copiar resumo formatado para colar diretamente no WhatsApp ou E-mail"
               >
-                <MessageSquareShare size={15} className="text-emerald-600" />
-                <span>Copiar Resumo (WhatsApp)</span>
-              </button>
+                COPIAR RESUMO
+              </Button>
 
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="sm"
                 onClick={() => handleSaveDocument()}
-                className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-sige-purple hover:bg-purple-800 text-white text-xs sm:text-sm font-bold shadow-md transition-colors"
+                isLoading={isSubmitting}
+                icon="check"
               >
-                <CheckCircle2 size={16} />
-                <span>Salvar Solicitação</span>
-              </button>
+                SALVAR SOLICITAÇÃO
+              </Button>
             </div>
           </div>
 
-          {/* FOLHA OFICIAL DO DOCUMENTO (FORMATO A4) */}
-          <div className="bg-white p-6 sm:p-10 rounded-2xl shadow-sige border border-gray-200/90 print:border-none print:shadow-none print:p-0">
-            {/* Cabeçalho do Documento */}
-            <div className="border-b-2 border-purple-900/60 pb-5 mb-6">
+          {/* TRILHO DE TRAMITAÇÃO HORIZONTAL (5 ESTAÇÕES) */}
+          <div className="print:hidden">
+            <PurchaseTrack
+              currentStatus={status}
+              onSelectStation={(st) => setStatus(st)}
+            />
+          </div>
+
+          {/* FOLHA OFICIAL DO DOCUMENTO (FORMATO A4 MONOCROMÁTICO COM BORDA DUPLA) */}
+          <div className="relative bg-almox-papel-2 border-2 border-almox-tinta p-6 sm:p-10 shadow-card print:border-2 print:border-black print:p-6 print:shadow-none">
+            {/* Furo de arquivador de folhas mecânico no topo central */}
+            <div className="absolute top-3 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none">
+              <div className="w-3.5 h-3.5 rounded-full border-2 border-almox-tinta bg-almox-papel shadow-inner" />
+            </div>
+
+            {/* Cabeçalho do Documento Oficial */}
+            <div className="border-b-2 border-almox-tinta pb-5 mb-6 pt-3">
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-purple-900 text-white flex items-center justify-center font-bold text-lg shadow-sm">
-                    <Building2 size={26} />
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="font-mono text-xs uppercase tracking-widest font-bold text-almox-aco">
+                      SISTEMA DE CONTROLE DE MATERIAIS — {settings.companyName || 'ALMOX'}
+                    </span>
                   </div>
-                  <div>
-                    <h2 className="text-xl font-bold font-display text-gray-900">
-                      {settings.companyName || 'TechLog Soluções & Materiais Ltda.'}
-                    </h2>
-                    <p className="text-xs text-gray-500">
-                      Departamento de Suprimentos & Almoxarifado Central
-                    </p>
-                  </div>
+                  <h1 className="font-display font-semibold text-2xl sm:text-3xl text-almox-tinta uppercase tracking-tight">
+                    SOLICITAÇÃO DE COMPRA DE MATERIAIS
+                  </h1>
+                  <p className="font-mono text-xs text-almox-aco mt-0.5">
+                    DEPARTAMENTO DE SUPRIMENTOS & ALMOXARIFADO CENTRAL
+                  </p>
                 </div>
 
-                <div className="text-right">
-                  <span className="text-xs uppercase tracking-widest text-purple-800 font-bold block">
-                    Documento Interno
-                  </span>
-                  <div className="text-2xl font-black font-mono text-purple-950 mt-0.5">
+                <div className="flex flex-col items-start sm:items-end gap-1.5 shrink-0">
+                  <Stamp
+                    label={status.toUpperCase()}
+                    variant={getStatusStampVariant(status)}
+                    size="md"
+                    angle={-2}
+                  />
+                  <div className="font-mono text-lg font-black text-almox-tinta mt-1">
                     {docNumber}
                   </div>
-                  <div className="mt-1 flex items-center justify-end gap-2">
-                    <span className="text-xs text-gray-500">Status:</span>
+                  <div className="print:hidden flex items-center gap-1.5 mt-1">
+                    <span className="font-mono text-[11px] text-almox-aco uppercase">Status:</span>
                     <select
                       value={status}
                       onChange={(e) => setStatus(e.target.value as PurchaseStatus)}
-                      className="text-xs font-bold rounded-lg border border-purple-200 py-1 px-2 bg-purple-50 text-purple-900 focus:outline-none"
+                      className="font-mono text-xs font-bold border border-almox-tinta py-0.5 px-2 bg-almox-papel text-almox-tinta focus:outline-none uppercase"
                     >
                       <option value="Rascunho">Rascunho</option>
                       <option value="Enviada">Enviada</option>
@@ -718,44 +739,52 @@ export const PurchasePage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Informações da Solicitação */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-6 p-4 bg-gray-50/70 border border-gray-200 rounded-xl text-xs">
+              {/* Informações da Solicitação em Grade Técnica */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-6 p-4 bg-almox-papel border border-almox-tinta text-xs font-mono">
                 <div>
-                  <label className="text-gray-500 font-medium block mb-1">Data da Solicitação:</label>
+                  <label className="text-[10px] uppercase font-bold text-almox-aco block mb-1">
+                    DATA DA SOLICITAÇÃO:
+                  </label>
                   <input
                     type="date"
                     value={dateStr}
                     onChange={(e) => setDateStr(e.target.value)}
-                    className="w-full bg-white border border-gray-300 rounded-lg p-1.5 font-semibold text-gray-800"
+                    className="w-full h-8 px-2 bg-almox-papel-2 border border-almox-linha font-mono text-xs text-almox-tinta focus:border-almox-tinta focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="text-gray-500 font-medium block mb-1">Solicitante:</label>
+                  <label className="text-[10px] uppercase font-bold text-almox-aco block mb-1">
+                    SOLICITANTE:
+                  </label>
                   <input
                     type="text"
                     value={requester}
                     onChange={(e) => setRequester(e.target.value)}
-                    className="w-full bg-white border border-gray-300 rounded-lg p-1.5 font-semibold text-gray-800"
+                    className="w-full h-8 px-2 bg-almox-papel-2 border border-almox-linha font-sans text-xs text-almox-tinta focus:border-almox-tinta focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="text-gray-500 font-medium block mb-1">Setor / Departamento:</label>
+                  <label className="text-[10px] uppercase font-bold text-almox-aco block mb-1">
+                    SETOR / DEPARTAMENTO:
+                  </label>
                   <input
                     type="text"
                     value={department}
                     onChange={(e) => setDepartment(e.target.value)}
-                    className="w-full bg-white border border-gray-300 rounded-lg p-1.5 font-semibold text-gray-800"
+                    className="w-full h-8 px-2 bg-almox-papel-2 border border-almox-linha font-sans text-xs text-almox-tinta focus:border-almox-tinta focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="text-gray-500 font-medium block mb-1">Prioridade:</label>
+                  <label className="text-[10px] uppercase font-bold text-almox-aco block mb-1">
+                    PRIORIDADE:
+                  </label>
                   <select
                     value={priority}
                     onChange={(e) => setPriority(e.target.value as PurchasePriority)}
-                    className="w-full bg-white border border-gray-300 rounded-lg p-1.5 font-semibold text-gray-800"
+                    className="w-full h-8 px-2 bg-almox-papel-2 border border-almox-linha font-display uppercase font-bold text-xs text-almox-tinta focus:border-almox-tinta focus:outline-none"
                   >
                     <option value="Baixa">Baixa</option>
                     <option value="Normal">Normal</option>
@@ -764,37 +793,41 @@ export const PurchasePage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="text-gray-500 font-medium block mb-1">Data Desejada:</label>
+                  <label className="text-[10px] uppercase font-bold text-almox-aco block mb-1">
+                    DATA DESEJADA:
+                  </label>
                   <input
                     type="date"
                     value={desiredDate}
                     onChange={(e) => setDesiredDate(e.target.value)}
-                    className="w-full bg-white border border-gray-300 rounded-lg p-1.5 font-semibold text-gray-800"
+                    className="w-full h-8 px-2 bg-almox-papel-2 border border-almox-linha font-mono text-xs text-almox-tinta focus:border-almox-tinta focus:outline-none"
                   />
                 </div>
 
                 <div className="sm:col-span-3">
-                  <label className="text-gray-500 font-medium block mb-1">Fornecedor Sugerido:</label>
+                  <label className="text-[10px] uppercase font-bold text-almox-aco block mb-1">
+                    FORNECEDOR SUGERIDO:
+                  </label>
                   <input
                     type="text"
                     value={suggestedSupplier}
                     onChange={(e) => setSuggestedSupplier(e.target.value)}
                     placeholder="Nome do fornecedor cotado ou recomendado"
-                    className="w-full bg-white border border-gray-300 rounded-lg p-1.5 font-semibold text-gray-800"
+                    className="w-full h-8 px-2 bg-almox-papel-2 border border-almox-linha font-sans text-xs text-almox-tinta focus:border-almox-tinta focus:outline-none"
                   />
                 </div>
               </div>
             </div>
 
             {/* Barra de Inclusão Manual de Itens */}
-            <div className="mb-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 p-3 bg-purple-50/50 border border-purple-100 rounded-xl print:hidden">
-              <span className="text-xs font-bold text-purple-900 shrink-0">
+            <div className="mb-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-3 bg-almox-papel border border-almox-tinta print:hidden font-mono text-xs">
+              <span className="font-bold text-almox-tinta shrink-0 uppercase text-[11px]">
                 Adicionar Material:
               </span>
               <select
                 value={selectedNewMaterialId}
                 onChange={(e) => setSelectedNewMaterialId(e.target.value)}
-                className="flex-1 py-1.5 px-3 bg-white border border-purple-200 rounded-lg text-xs"
+                className="flex-1 h-8 px-2 bg-almox-papel-2 border border-almox-linha text-xs text-almox-tinta focus:border-almox-tinta focus:outline-none"
               >
                 <option value="">Selecione um material do estoque...</option>
                 {materials
@@ -803,45 +836,46 @@ export const PurchasePage: React.FC = () => {
                     const comp = computedMap.get(m.id);
                     return (
                       <option key={m.id} value={m.id}>
-                        {m.code} - {m.name} (Saldo: {comp?.currentStock ?? 0} {m.unit} | Mín: {m.minStock})
+                        [{m.code}] {m.name} (Saldo: {comp?.currentStock ?? 0} {m.unit} | Mín: {m.minStock})
                       </option>
                     );
                   })}
               </select>
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="sm"
                 onClick={handleAddItem}
                 disabled={!selectedNewMaterialId}
-                className="px-3.5 py-1.5 bg-sige-purple text-white text-xs font-semibold rounded-lg hover:bg-purple-800 disabled:bg-gray-300"
+                icon="plus"
               >
-                + Adicionar Item
-              </button>
+                ADICIONAR
+              </Button>
             </div>
 
-            {/* Tabela de Itens da Solicitação */}
+            {/* Tabela de Itens da Solicitação em Livro-Razão Pautado */}
             <div className="overflow-x-auto mb-6">
-              <table className="w-full text-left border-collapse text-xs">
+              <table className="w-full text-left border-collapse text-xs font-mono">
                 <thead>
-                  <tr className="bg-gray-100 border-y border-gray-300 text-gray-700 uppercase font-semibold text-[11px]">
-                    <th className="py-2.5 px-3 text-center">Item</th>
-                    <th className="py-2.5 px-3 font-mono">Código</th>
-                    <th className="py-2.5 px-4 min-w-[180px]">Material</th>
-                    <th className="py-2.5 px-2 text-center">Un.</th>
-                    <th className="py-2.5 px-3 text-right">Saldo Atual</th>
-                    <th className="py-2.5 px-3 text-right">Mínimo</th>
-                    <th className="py-2.5 px-3 text-right font-bold text-purple-900 bg-purple-50/70">
-                      Qtd. Solicitada
+                  <tr className="border-y-2 border-almox-tinta bg-almox-papel text-almox-tinta uppercase text-[11px] font-bold">
+                    <th className="py-2.5 px-3 text-center w-12">#</th>
+                    <th className="py-2.5 px-3">CÓDIGO</th>
+                    <th className="py-2.5 px-4 min-w-[200px] font-sans font-semibold">MATERIAL / ESPECIFICAÇÃO</th>
+                    <th className="py-2.5 px-2 text-center">UN</th>
+                    <th className="py-2.5 px-3 text-right">SALDO</th>
+                    <th className="py-2.5 px-3 text-right">MÍNIMO</th>
+                    <th className="py-2.5 px-3 text-right bg-almox-papel-3 font-bold">
+                      QTD SOLICITADA
                     </th>
-                    <th className="py-2.5 px-3 text-right">Custo Unit. (R$)</th>
-                    <th className="py-2.5 px-4 text-right">Total (R$)</th>
-                    <th className="py-2.5 px-2 text-center print:hidden">Remover</th>
+                    <th className="py-2.5 px-3 text-right">CUSTO UNIT. (R$)</th>
+                    <th className="py-2.5 px-4 text-right">TOTAL (R$)</th>
+                    <th className="py-2.5 px-2 text-center print:hidden"></th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-200">
+                <tbody className="divide-y divide-almox-linha">
                   {items.length === 0 ? (
                     <tr>
-                      <td colSpan={10} className="py-10 text-center text-gray-400">
-                        Nenhum item adicionado a esta solicitação. Use o botão acima para adicionar.
+                      <td colSpan={10} className="py-10 text-center text-almox-aco font-sans">
+                        Nenhum item adicionado a esta solicitação. Use a barra acima para incluir materiais.
                       </td>
                     </tr>
                   ) : (
@@ -851,15 +885,15 @@ export const PurchasePage: React.FC = () => {
                       const lineTotal = (item.quantity || 0) * (item.estimatedUnitCost || 0);
 
                       return (
-                        <tr key={item.materialId} className="hover:bg-gray-50/60">
-                          <td className="py-2.5 px-3 text-center font-bold text-gray-500">
-                            {index + 1}
+                        <tr key={item.materialId} className="hover:bg-almox-papel transition-colors">
+                          <td className="py-2.5 px-3 text-center font-bold text-almox-aco">
+                            {String(index + 1).padStart(2, '0')}
                           </td>
-                          <td className="py-2.5 px-3 font-mono font-medium text-gray-700">
+                          <td className="py-2.5 px-3 font-bold text-almox-tinta">
                             {mat?.code || '-'}
                           </td>
-                          <td className="py-2.5 px-4">
-                            <span className="font-semibold text-gray-900 block">{mat?.name}</span>
+                          <td className="py-2.5 px-4 font-sans">
+                            <span className="font-semibold text-almox-tinta block">{mat?.name}</span>
                             {item.notes && (
                               <input
                                 type="text"
@@ -868,21 +902,21 @@ export const PurchasePage: React.FC = () => {
                                   handleUpdateItem(index, { notes: e.target.value })
                                 }
                                 placeholder="Observações do item..."
-                                className="w-full text-[11px] text-gray-500 border-b border-dashed border-gray-300 focus:outline-none bg-transparent mt-0.5"
+                                className="w-full text-[11px] text-almox-aco border-b border-dashed border-almox-linha focus:border-almox-tinta focus:outline-none bg-transparent mt-0.5"
                               />
                             )}
                           </td>
-                          <td className="py-2.5 px-2 text-center font-mono text-gray-600">
+                          <td className="py-2.5 px-2 text-center font-bold uppercase text-almox-aco">
                             {mat?.unit || 'un'}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-medium text-gray-600">
+                          <td className="py-2.5 px-3 text-right tabular-nums text-almox-aco">
                             {formatNumber(comp?.currentStock ?? 0)}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-medium text-gray-600">
+                          <td className="py-2.5 px-3 text-right tabular-nums text-almox-aco">
                             {formatNumber(mat?.minStock ?? 0)}
                           </td>
-                          <td className="py-2.5 px-3 text-right bg-purple-50/40 tabular-nums">
-                            <span className="hidden print:inline font-bold">
+                          <td className="py-2.5 px-3 text-right bg-almox-papel-3/50 tabular-nums">
+                            <span className="hidden print:inline font-bold text-almox-tinta">
                               {formatNumber(item.quantity)}
                             </span>
                             <input
@@ -895,11 +929,11 @@ export const PurchasePage: React.FC = () => {
                                   quantity: Math.max(1, parseLocaleNumber(e.target.value, 1)),
                                 })
                               }
-                              className="w-20 px-2 py-1 text-right font-bold text-purple-950 border border-purple-300 rounded focus:outline-none bg-white print:hidden tabular-nums"
+                              className="w-20 h-7 px-1.5 text-right font-bold text-almox-tinta border border-almox-tinta bg-almox-papel focus:outline-none print:hidden tabular-nums"
                             />
                           </td>
                           <td className="py-2.5 px-3 text-right tabular-nums">
-                            <span className="hidden print:inline font-medium">
+                            <span className="hidden print:inline font-medium text-almox-tinta">
                               {formatCurrency(item.estimatedUnitCost)}
                             </span>
                             <input
@@ -914,20 +948,20 @@ export const PurchasePage: React.FC = () => {
                                   ),
                                 })
                               }
-                              className="w-24 px-2 py-1 text-right font-medium text-gray-800 border border-gray-300 rounded focus:outline-none bg-white print:hidden tabular-nums"
+                              className="w-24 h-7 px-1.5 text-right text-almox-tinta border border-almox-linha bg-almox-papel focus:border-almox-tinta focus:outline-none print:hidden tabular-nums"
                             />
                           </td>
-                          <td className="py-2.5 px-4 text-right font-bold text-gray-900 tabular-nums">
+                          <td className="py-2.5 px-4 text-right font-bold text-almox-tinta tabular-nums">
                             {formatCurrency(lineTotal)}
                           </td>
                           <td className="py-2.5 px-2 text-center print:hidden">
                             <button
                               type="button"
                               onClick={() => handleRemoveItem(index)}
-                              className="p-1 text-gray-400 hover:text-red-600 transition-colors"
+                              className="p-1 text-almox-aco hover:text-almox-status-critico transition-colors"
                               title="Remover item da solicitação"
                             >
-                              <X size={15} />
+                              <Icon name="trash" size={14} />
                             </button>
                           </td>
                         </tr>
@@ -939,51 +973,51 @@ export const PurchasePage: React.FC = () => {
             </div>
 
             {/* Total Geral da Solicitação */}
-            <div className="flex justify-end mb-6">
-              <div className="p-4 bg-purple-50 border border-purple-200 rounded-xl text-right min-w-[240px]">
-                <span className="text-xs text-purple-900 uppercase font-semibold block">
-                  Valor Estimado Total
+            <div className="flex justify-end mb-6 font-mono">
+              <div className="p-4 bg-almox-papel border-2 border-almox-tinta text-right min-w-[260px]">
+                <span className="text-[10px] text-almox-aco uppercase font-bold tracking-wider block">
+                  VALOR ESTIMADO TOTAL
                 </span>
-                <span className="text-2xl font-black text-purple-950 font-display">
+                <span className="text-2xl font-black text-almox-tinta tabular-nums font-mono">
                   {formatCurrency(totalDocumentValue)}
                 </span>
               </div>
             </div>
 
             {/* Justificativa da Compra */}
-            <div className="mb-8 p-4 bg-gray-50 border border-gray-200 rounded-xl">
-              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-                Justificativa da Solicitação de Compra:
+            <div className="mb-8 p-4 bg-almox-papel border border-almox-tinta font-mono text-xs">
+              <label className="block text-[10px] uppercase font-bold text-almox-aco tracking-wider mb-1.5">
+                JUSTIFICATIVA DA SOLICITAÇÃO DE COMPRA:
               </label>
               <textarea
                 rows={3}
                 value={justification}
                 onChange={(e) => setJustification(e.target.value)}
                 placeholder="Descreva a finalidade desta aquisição, urgência ou projetos envolvidos..."
-                className="w-full bg-white border border-gray-300 rounded-lg p-2.5 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full bg-almox-papel-2 border border-almox-linha p-2 text-xs text-almox-tinta font-sans focus:border-almox-tinta focus:outline-none"
               />
             </div>
 
-            {/* 3 Assinaturas Oficiais (Solicitante, Aprovação, Compras) */}
-            <div className="pt-8 border-t border-gray-300 grid grid-cols-1 sm:grid-cols-3 gap-8 text-center">
+            {/* 3 Assinaturas Oficiais para Impressão A4 */}
+            <div className="pt-8 border-t-2 border-almox-tinta grid grid-cols-1 sm:grid-cols-3 gap-8 text-center font-mono">
               <div>
-                <div className="border-b border-gray-400 mx-auto w-3/4 mb-2"></div>
-                <p className="text-xs font-bold text-gray-800">
-                  {requester || 'Solicitante'}
+                <div className="border-b border-almox-tinta mx-auto w-3/4 mb-2"></div>
+                <p className="text-xs font-bold text-almox-tinta uppercase">
+                  {requester || 'SOLICITANTE'}
                 </p>
-                <p className="text-[10px] text-gray-500">Responsável pela Requisição</p>
+                <p className="text-[10px] text-almox-aco uppercase">RESPONSÁVEL PELA REQUISIÇÃO</p>
               </div>
 
               <div>
-                <div className="border-b border-gray-400 mx-auto w-3/4 mb-2"></div>
-                <p className="text-xs font-bold text-gray-800">Gerência / Diretoria</p>
-                <p className="text-[10px] text-gray-500">Aprovação Orçamentária</p>
+                <div className="border-b border-almox-tinta mx-auto w-3/4 mb-2"></div>
+                <p className="text-xs font-bold text-almox-tinta uppercase">GERÊNCIA / DIRETORIA</p>
+                <p className="text-[10px] text-almox-aco uppercase">APROVAÇÃO ORÇAMENTÁRIA</p>
               </div>
 
               <div>
-                <div className="border-b border-gray-400 mx-auto w-3/4 mb-2"></div>
-                <p className="text-xs font-bold text-gray-800">Setor de Compras</p>
-                <p className="text-[10px] text-gray-500">Cotação & Efetivação</p>
+                <div className="border-b border-almox-tinta mx-auto w-3/4 mb-2"></div>
+                <p className="text-xs font-bold text-almox-tinta uppercase">SETOR DE COMPRAS</p>
+                <p className="text-[10px] text-almox-aco uppercase">COTAÇÃO & EFETIVAÇÃO</p>
               </div>
             </div>
           </div>
@@ -995,52 +1029,53 @@ export const PurchasePage: React.FC = () => {
         <Modal
           isOpen={receiveModalOpen}
           onClose={() => setReceiveModalOpen(false)}
-          title={`Confirmar Recebimento (${receivePurchaseTarget.number})`}
-          subtitle="A mercadoria foi entregue pelos fornecedores"
+          title={`CONFIRMAR RECEBIMENTO — ${receivePurchaseTarget.number}`}
+          subtitle="REGISTRO DE ENTREGA FÍSICA E INCORPORAÇÃO AO LIVRO DE ESTOQUE"
           maxWidth="md"
         >
-          <div className="space-y-4">
-            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-start gap-3">
-              <Truck className="w-6 h-6 text-emerald-600 shrink-0 mt-0.5" />
-              <p className="text-xs text-emerald-900 leading-relaxed">
+          <div className="space-y-4 font-mono text-xs">
+            <div className="p-3 bg-almox-papel border-2 border-almox-status-ok flex items-start gap-3">
+              <Icon name="package" size={20} className="text-almox-status-ok shrink-0 mt-0.5" />
+              <p className="text-xs text-almox-tinta leading-relaxed font-sans">
                 Você está marcando a solicitação <strong>{receivePurchaseTarget.number}</strong> como <strong>Recebida</strong>.
               </p>
             </div>
 
-            <div className="p-4 bg-gray-50 border border-gray-200 rounded-xl space-y-3">
+            <div className="p-4 bg-almox-papel border border-almox-tinta space-y-3">
               <label className="flex items-start gap-3 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={autoGenerateMovements}
                   onChange={(e) => setAutoGenerateMovements(e.target.checked)}
-                  className="w-4 h-4 text-emerald-600 rounded border-gray-300 focus:ring-emerald-500 mt-0.5"
+                  className="w-4 h-4 text-almox-tinta rounded-none border-almox-tinta focus:ring-0 mt-0.5"
                 />
                 <div>
-                  <span className="text-sm font-bold text-gray-900 block">
+                  <span className="text-xs font-bold text-almox-tinta uppercase block">
                     Lançar entradas automaticamente no estoque
                   </span>
-                  <span className="text-xs text-gray-500 block mt-0.5">
+                  <span className="text-[11px] text-almox-aco block mt-0.5 font-sans">
                     Gera movimentações de entrada para todos os {receivePurchaseTarget.items.length} itens desta solicitação, atualizando os saldos instantaneamente.
                   </span>
                 </div>
               </label>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3">
-              <button
-                type="button"
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-almox-linha">
+              <Button
+                variant="ghost"
+                size="md"
                 onClick={() => setReceiveModalOpen(false)}
-                className="px-4 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50"
               >
-                Cancelar
-              </button>
-              <button
-                type="button"
+                CANCELAR
+              </Button>
+              <Button
+                variant="primary"
+                size="md"
                 onClick={confirmReceive}
-                className="px-5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-md"
+                icon="check"
               >
-                Confirmar Recebimento
-              </button>
+                CONFIRMAR RECEBIMENTO
+              </Button>
             </div>
           </div>
         </Modal>

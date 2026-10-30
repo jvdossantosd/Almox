@@ -5,16 +5,7 @@ import { formatNumber, parseLocaleNumber } from '../../lib/formatters';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { Modal } from '../common/Modal';
-import {
-  ClipboardCheck,
-  Search,
-  Printer,
-  CheckCircle2,
-  ArrowUpCircle,
-  ArrowDownCircle,
-  RotateCcw,
-  Sparkles,
-} from 'lucide-react';
+import { Icon } from '../common/Icon';
 
 interface PhysicalInventoryViewProps {
   computedMaterials: MaterialStockComputed[];
@@ -23,6 +14,7 @@ interface PhysicalInventoryViewProps {
 
 export const PhysicalInventoryView: React.FC<PhysicalInventoryViewProps> = ({
   computedMaterials,
+  onFinish,
 }) => {
   const addInventoryAdjustment = useInventoryStore((state) => state.addInventoryAdjustment);
   const showToast = useInventoryStore((state) => state.showToast);
@@ -159,157 +151,160 @@ export const PhysicalInventoryView: React.FC<PhysicalInventoryViewProps> = ({
     setIsConfirmModalOpen(false);
     setCounts({});
     showToast(`${successCount} ajuste(s) de inventário aplicados com sucesso!`, 'success');
+    if (onFinish) onFinish();
   };
 
   return (
     <div className="space-y-6">
-      {/* Cabeçalho da Contagem */}
-      <div className="bg-white p-5 rounded-2xl shadow-sige border border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* Cabeçalho Técnico da Contagem */}
+      <div className="bg-almox-papel-2 border border-almox-tinta p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="p-2 bg-purple-100 text-purple-700 rounded-xl">
-              <ClipboardCheck size={22} />
+          <div className="flex items-center gap-2 mb-1">
+            <span className="font-mono text-[10px] uppercase font-bold tracking-widest text-almox-aco">
+              BALANÇO FÍSICO DE PRATELEIRA
             </span>
-            <h2 className="text-xl font-bold text-gray-900 font-display">
-              Contagem de Inventário Físico
-            </h2>
           </div>
-          <p className="text-xs text-gray-500 mt-1">
-            Digite a quantidade física contada na prateleira. O sistema calcula a diferença e gera os ajustes de entrada/saída automaticamente.
+          <h2 className="font-display font-semibold text-xl sm:text-2xl text-almox-tinta uppercase tracking-tight">
+            CONTAGEM DE INVENTÁRIO FÍSICO
+          </h2>
+          <p className="text-xs text-almox-aco mt-0.5">
+            Insira a quantidade física real conferida nas prateleiras para apuração de sobras e faltas.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 print:hidden">
+        <div className="flex items-center gap-2 flex-wrap print:hidden">
           <Button
             variant="outline"
             size="sm"
             onClick={() => window.print()}
-            icon={Printer}
+            icon="print"
           >
-            Imprimir Folha
+            IMPRIMIR FOLHA
           </Button>
           <Button
             variant="secondary"
             size="sm"
             onClick={handleFillAllWithCurrent}
-            icon={Sparkles}
+            icon="check"
           >
-            Preencher c/ Saldo
+            PREENCHER C/ SALDO
           </Button>
           <Button
             variant="ghost"
             size="sm"
             onClick={handleClearCounts}
-            icon={RotateCcw}
+            icon="undo"
           >
-            Limpar
+            LIMPAR
           </Button>
         </div>
       </div>
 
       {/* Metadados e Parâmetros do Balanço */}
-      <div className="bg-white p-4 rounded-2xl shadow-sige border border-gray-100 grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="bg-almox-papel-2 border border-almox-tinta p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono text-xs">
         <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-1">
+          <label className="block font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold mb-1">
             Nº Documento / Balanço *
           </label>
           <input
             type="text"
             value={documentNumber}
             onChange={(e) => setDocumentNumber(e.target.value)}
-            className="w-full text-xs font-medium px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 focus:outline-none"
+            className="w-full h-9 px-3 bg-almox-papel border border-almox-linha text-xs font-bold text-almox-tinta focus:border-almox-tinta focus:outline-none"
             placeholder="Ex: INV-20261021"
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-1">
+          <label className="block font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold mb-1">
             Responsável pela Contagem *
           </label>
           <input
             type="text"
             value={responsible}
             onChange={(e) => setResponsible(e.target.value)}
-            className="w-full text-xs font-medium px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 focus:outline-none"
-            placeholder="Nome do almoxarife"
+            className="w-full h-9 px-3 bg-almox-papel border border-almox-linha font-sans text-xs text-almox-tinta focus:border-almox-tinta focus:outline-none"
+            placeholder="Nome do conferente"
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-1">
+          <label className="block font-display text-xs uppercase tracking-wider text-almox-tinta font-semibold mb-1">
             Observações Gerais
           </label>
           <input
             type="text"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="w-full text-xs font-medium px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 focus:outline-none"
+            className="w-full h-9 px-3 bg-almox-papel border border-almox-linha font-sans text-xs text-almox-tinta focus:border-almox-tinta focus:outline-none"
             placeholder="Ex: Balanço geral anual do Almoxarifado Central"
           />
         </div>
       </div>
 
       {/* Cards de Resumo da Auditoria */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-sm">
-          <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Itens Contados</p>
-          <p className="text-xl font-black text-gray-900 mt-1">
-            {stats.totalCounted} <span className="text-xs font-normal text-gray-400">/ {stats.totalMaterials}</span>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono">
+        <div className="bg-almox-papel-2 p-3.5 border border-almox-linha">
+          <p className="text-[10px] font-bold text-almox-aco uppercase tracking-wider">ITENS CONTADOS</p>
+          <p className="text-xl font-black text-almox-tinta mt-1 tabular-nums">
+            {stats.totalCounted} <span className="text-xs font-normal text-almox-aco">/ {stats.totalMaterials}</span>
           </p>
         </div>
 
-        <div className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-sm">
-          <p className="text-[11px] font-bold text-amber-700 uppercase tracking-wider">Com Divergência</p>
-          <p className="text-xl font-black text-amber-600 mt-1">
+        <div className="bg-almox-papel-2 p-3.5 border border-almox-status-baixo">
+          <p className="text-[10px] font-bold text-almox-status-baixo uppercase tracking-wider">COM DIVERGÊNCIA</p>
+          <p className="text-xl font-black text-almox-status-baixo mt-1 tabular-nums">
             {stats.totalDivergent}
           </p>
         </div>
 
-        <div className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-sm">
-          <p className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">Sobras (+)</p>
-          <p className="text-xl font-black text-emerald-600 mt-1">
+        <div className="bg-almox-papel-2 p-3.5 border border-almox-status-ok">
+          <p className="text-[10px] font-bold text-almox-status-ok uppercase tracking-wider">SOBRAS (+)</p>
+          <p className="text-xl font-black text-almox-status-ok mt-1 tabular-nums">
             {stats.positiveCount}
           </p>
         </div>
 
-        <div className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-sm">
-          <p className="text-[11px] font-bold text-red-700 uppercase tracking-wider">Faltas / Perdas (-)</p>
-          <p className="text-xl font-black text-red-600 mt-1">
+        <div className="bg-almox-papel-2 p-3.5 border border-almox-status-critico">
+          <p className="text-[10px] font-bold text-almox-status-critico uppercase tracking-wider">FALTAS / PERDAS (-)</p>
+          <p className="text-xl font-black text-almox-status-critico mt-1 tabular-nums">
             {stats.negativeCount}
           </p>
         </div>
       </div>
 
       {/* Filtros da Tabela */}
-      <div className="bg-white p-3 rounded-xl border border-gray-100 shadow-sige flex flex-wrap items-center justify-between gap-3 print:hidden">
+      <div className="bg-almox-papel-2 p-3 border border-almox-tinta flex flex-wrap items-center justify-between gap-3 print:hidden font-mono text-xs">
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-[200px]">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-almox-aco pointer-events-none">
+              <Icon name="search" size={14} />
+            </span>
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Buscar por código, nome ou localização..."
-              className="w-full pl-9 pr-3 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+              placeholder="Buscar código, nome ou localização..."
+              className="w-full h-8 pl-8 pr-3 text-xs bg-almox-papel border border-almox-linha text-almox-tinta focus:border-almox-tinta focus:outline-none"
             />
           </div>
 
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="py-1.5 px-3 text-xs border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-purple-500 font-medium"
+            className="h-8 px-2.5 bg-almox-papel border border-almox-linha text-xs text-almox-tinta focus:border-almox-tinta focus:outline-none"
           >
             {categories.map((c) => (
               <option key={c} value={c}>{c}</option>
             ))}
           </select>
 
-          <label className="flex items-center gap-2 text-xs font-semibold text-gray-600 cursor-pointer">
+          <label className="flex items-center gap-2 text-xs font-semibold text-almox-tinta cursor-pointer">
             <input
               type="checkbox"
               checked={onlyDivergent}
               onChange={(e) => setOnlyDivergent(e.target.checked)}
-              className="rounded text-purple-600 focus:ring-purple-500 h-4 w-4"
+              className="h-4 w-4 border-almox-tinta text-almox-tinta rounded-none focus:ring-0"
             />
-            <span>Apenas com divergência</span>
+            <span className="uppercase text-[11px]">Apenas com divergência</span>
           </label>
         </div>
 
@@ -318,28 +313,28 @@ export const PhysicalInventoryView: React.FC<PhysicalInventoryViewProps> = ({
           size="md"
           disabled={stats.totalDivergent === 0}
           onClick={handleOpenConfirm}
-          icon={CheckCircle2}
+          icon="check"
         >
-          Aplicar Ajustes ({stats.totalDivergent})
+          APLICAR AJUSTES ({stats.totalDivergent})
         </Button>
       </div>
 
       {/* Folha de Contagem (Tabela) */}
-      <div className="bg-white rounded-2xl shadow-sige border border-gray-200 overflow-hidden">
+      <div className="bg-almox-papel-2 border border-almox-tinta overflow-hidden shadow-card">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead className="bg-gray-50/90 border-b border-gray-200 text-gray-600 font-bold uppercase tracking-wider">
+          <table className="w-full text-left text-xs border-collapse font-mono">
+            <thead className="bg-almox-papel border-b-2 border-almox-tinta text-almox-tinta font-bold uppercase text-[11px]">
               <tr>
-                <th className="py-3 px-4">Código</th>
-                <th className="py-3 px-4">Material</th>
-                <th className="py-3 px-4">Localização</th>
-                <th className="py-3 px-4 text-right">Saldo Sistema</th>
-                <th className="py-3 px-4 text-center w-36">Contado (Físico)</th>
-                <th className="py-3 px-4 text-right">Diferença</th>
-                <th className="py-3 px-4 text-center">Status</th>
+                <th className="py-2.5 px-3">CÓDIGO</th>
+                <th className="py-2.5 px-4 font-sans font-semibold">MATERIAL</th>
+                <th className="py-2.5 px-3">LOCAL</th>
+                <th className="py-2.5 px-4 text-right">SALDO SISTEMA</th>
+                <th className="py-2.5 px-4 text-center w-36">CONTADO (FÍSICO)</th>
+                <th className="py-2.5 px-4 text-right">DIFERENÇA</th>
+                <th className="py-2.5 px-3 text-center">STATUS</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-almox-linha">
               {filteredRows.map((row) => {
                 const mat = row.material;
                 const isDivergent = row.hasDivergence;
@@ -348,56 +343,56 @@ export const PhysicalInventoryView: React.FC<PhysicalInventoryViewProps> = ({
                 return (
                   <tr
                     key={mat.id}
-                    className={`transition-colors hover:bg-gray-50/70 ${
-                      isDivergent ? (isOver ? 'bg-blue-50/20' : 'bg-red-50/20') : ''
+                    className={`transition-colors hover:bg-almox-papel ${
+                      isDivergent ? (isOver ? 'bg-[#3F5E8C]/10' : 'bg-[#D13B2E]/10') : ''
                     }`}
                   >
-                    <td className="py-2.5 px-4 font-mono font-bold text-gray-600">
+                    <td className="py-2 px-3 font-bold text-almox-tinta">
                       {mat.code}
                     </td>
-                    <td className="py-2.5 px-4">
-                      <p className="font-semibold text-gray-900">{mat.name}</p>
-                      <p className="text-[10px] text-gray-400">{mat.category}</p>
+                    <td className="py-2 px-4 font-sans">
+                      <p className="font-semibold text-almox-tinta">{mat.name}</p>
+                      <p className="text-[10px] text-almox-aco font-mono uppercase">{mat.category}</p>
                     </td>
-                    <td className="py-2.5 px-4 text-gray-500 font-mono">
+                    <td className="py-2 px-3 text-almox-aco">
                       {mat.location || '—'}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-bold text-gray-800">
+                    <td className="py-2 px-4 text-right font-bold text-almox-tinta tabular-nums">
                       {formatNumber(row.currentStock)} {mat.unit}
                     </td>
-                    <td className="py-2.5 px-4 text-center">
+                    <td className="py-2 px-4 text-center">
                       <input
                         type="text"
                         value={row.countInput}
                         onChange={(e) => handleCountChange(mat.id, e.target.value)}
-                        placeholder="Digitar..."
-                        className={`w-28 text-center text-xs font-bold py-1.5 px-2 rounded-lg border focus:outline-none focus:ring-2 focus:ring-purple-600 ${
+                        placeholder="Contar..."
+                        className={`w-28 text-center text-xs font-bold py-1 px-2 border focus:outline-none tabular-nums ${
                           isDivergent
-                            ? 'border-amber-400 bg-amber-50/40 text-gray-900'
-                            : 'border-gray-300 bg-white text-gray-900'
+                            ? 'border-2 border-almox-status-baixo bg-almox-papel text-almox-tinta'
+                            : 'border border-almox-linha bg-almox-papel text-almox-tinta'
                         }`}
                       />
                     </td>
-                    <td className="py-2.5 px-4 text-right font-bold">
+                    <td className="py-2 px-4 text-right font-bold tabular-nums">
                       {!row.hasCount ? (
-                        <span className="text-gray-300">—</span>
+                        <span className="text-almox-linha">—</span>
                       ) : !isDivergent ? (
-                        <span className="text-emerald-600">0,00</span>
+                        <span className="text-almox-status-ok">0,00</span>
                       ) : (
-                        <span className={isOver ? 'text-blue-600' : 'text-red-600'}>
+                        <span className={isOver ? 'text-almox-saida' : 'text-almox-status-critico'}>
                           {isOver ? `+${formatNumber(row.diff)}` : formatNumber(row.diff)} {mat.unit}
                         </span>
                       )}
                     </td>
-                    <td className="py-2.5 px-4 text-center">
+                    <td className="py-2 px-3 text-center">
                       {!row.hasCount ? (
-                        <Badge variant="neutral" size="sm">Não contado</Badge>
+                        <Badge variant="neutral" size="xs">NÃO CONTADO</Badge>
                       ) : !isDivergent ? (
-                        <Badge variant="success" size="sm" dot>Bateu</Badge>
+                        <Badge variant="success" size="xs" dot>CONFERE</Badge>
                       ) : isOver ? (
-                        <Badge variant="info" size="sm">Sobra</Badge>
+                        <Badge variant="saida" size="xs">SOBRA (+)</Badge>
                       ) : (
-                        <Badge variant="danger" size="sm">Falta</Badge>
+                        <Badge variant="danger" size="xs">FALTA (-)</Badge>
                       )}
                     </td>
                   </tr>
@@ -412,33 +407,33 @@ export const PhysicalInventoryView: React.FC<PhysicalInventoryViewProps> = ({
       <Modal
         isOpen={isConfirmModalOpen}
         onClose={() => setIsConfirmModalOpen(false)}
-        title="Confirmar Aplicação de Ajustes de Inventário"
-        subtitle={`Serão geradas movimentações de balanço com o documento "${documentNumber}"`}
+        title="APLICAR AJUSTES DE INVENTÁRIO FÍSICO"
+        subtitle={`SERÃO LANÇADAS MOVIMENTAÇÕES DE BALANÇO COM O DOCUMENTO "${documentNumber}"`}
         maxWidth="lg"
       >
-        <div className="space-y-4">
-          <p className="text-sm text-gray-600">
-            Você está prestes a aplicar <strong>{stats.totalDivergent} ajustes</strong> de inventário. O saldo de cada material divergente será atualizado para coincidir exatamente com a contagem física digitada.
+        <div className="space-y-4 font-mono text-xs">
+          <p className="text-xs text-almox-tinta font-sans">
+            Você está prestes a aplicar <strong>{stats.totalDivergent} ajustes</strong> de inventário. O saldo de cada material divergente será recalculado para coincidir exatamente com a contagem física digitada.
           </p>
 
-          <div className="max-h-60 overflow-y-auto border border-gray-200 rounded-xl divide-y divide-gray-100">
+          <div className="max-h-60 overflow-y-auto border border-almox-tinta divide-y divide-almox-linha bg-almox-papel-2">
             {stats.divergentItems.map((item) => (
               <div key={item.material.id} className="p-3 flex items-center justify-between text-xs">
                 <div>
-                  <span className="font-mono font-bold text-gray-600 mr-2">{item.material.code}</span>
-                  <span className="font-semibold text-gray-900">{item.material.name}</span>
-                  <div className="text-[11px] text-gray-500 mt-0.5">
+                  <span className="font-bold text-almox-tinta mr-2">[{item.material.code}]</span>
+                  <span className="font-sans font-semibold text-almox-tinta">{item.material.name}</span>
+                  <div className="text-[11px] text-almox-aco mt-0.5">
                     Saldo atual: {formatNumber(item.currentStock)} → Contado: <strong>{formatNumber(item.countedValue ?? 0)} {item.material.unit}</strong>
                   </div>
                 </div>
                 <div className="text-right">
                   {item.diff > 0 ? (
-                    <span className="font-bold text-blue-600 flex items-center gap-1">
-                      <ArrowUpCircle size={14} /> Entrada +{formatNumber(item.diff)}
+                    <span className="font-bold text-almox-status-ok flex items-center gap-1">
+                      <Icon name="arrow-up" size={14} /> Entrada +{formatNumber(item.diff)}
                     </span>
                   ) : (
-                    <span className="font-bold text-red-600 flex items-center gap-1">
-                      <ArrowDownCircle size={14} /> Saída {formatNumber(item.diff)}
+                    <span className="font-bold text-almox-status-critico flex items-center gap-1">
+                      <Icon name="arrow-down" size={14} /> Saída {formatNumber(item.diff)}
                     </span>
                   )}
                 </div>
@@ -446,21 +441,23 @@ export const PhysicalInventoryView: React.FC<PhysicalInventoryViewProps> = ({
             ))}
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-almox-linha">
             <Button
-              variant="secondary"
+              variant="ghost"
+              size="md"
               onClick={() => setIsConfirmModalOpen(false)}
               disabled={isApplying}
             >
-              Cancelar
+              CANCELAR
             </Button>
             <Button
               variant="primary"
+              size="md"
               onClick={handleApplyAdjustments}
               isLoading={isApplying}
-              icon={CheckCircle2}
+              icon="check"
             >
-              Confirmar e Ajustar Estoque
+              CONFIRMAR E AJUSTAR ESTOQUE
             </Button>
           </div>
         </div>

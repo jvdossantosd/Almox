@@ -4,10 +4,16 @@ import {
   useInventoryStore,
   useComputedMaterials,
 } from '../store/useInventoryStore';
-import { formatNumber, formatDate, toInputDateFormat } from '../lib/formatters';
-import { calculateConsumptionMetrics, calculateSuggestedPurchaseByConsumption, groupItemsBySupplier } from '../lib/calculations';
-import { Badge } from '../components/ui/Badge';
+import { toInputDateFormat } from '../lib/formatters';
+import {
+  calculateConsumptionMetrics,
+  calculateSuggestedPurchaseByConsumption,
+  groupItemsBySupplier,
+} from '../lib/calculations';
 import { Button } from '../components/ui/Button';
+import { Icon } from '../components/common/Icon';
+import { ShelfTag } from '../components/ui/ShelfTag';
+import { PageHeader } from '../components/layout/PageHeader';
 import {
   ResponsiveContainer,
   BarChart,
@@ -20,19 +26,6 @@ import {
   Pie,
   Cell,
 } from 'recharts';
-import {
-  AlertCircle,
-  AlertTriangle,
-  XCircle,
-  ShoppingCart,
-  CheckCircle2,
-  Filter,
-  ArrowRight,
-  TrendingDown,
-  Clock,
-  Zap,
-  Layers,
-} from 'lucide-react';
 
 export const ReplenishmentPage: React.FC = () => {
   const navigate = useNavigate();
@@ -51,6 +44,7 @@ export const ReplenishmentPage: React.FC = () => {
   const [selectedSupplier, setSelectedSupplier] = useState<string>('TODOS');
   const [sortBy, setSortBy] = useState<'urgency' | 'status' | 'consumption' | 'volume'>('urgency');
   const [coverageTargetDays, setCoverageTargetDays] = useState<number>(30);
+  const [showCharts, setShowCharts] = useState<boolean>(false);
 
   // Seleção de itens por checkbox
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -95,7 +89,6 @@ export const ReplenishmentPage: React.FC = () => {
       })
       .sort((a, b) => {
         if (sortBy === 'urgency') {
-          // Maior pontuação de urgência primeiro
           return b.consumption.urgencyScore - a.consumption.urgencyScore;
         }
         if (sortBy === 'status') {
@@ -114,6 +107,11 @@ export const ReplenishmentPage: React.FC = () => {
   }, [computedList, movements, selectedSeverity, selectedCategory, selectedSupplier, sortBy, coverageTargetDays]);
 
   const alertItems = enrichedAlertItems;
+
+  // Agrupamento para o quadro de prateleiras físicas
+  const shelfZerados = useMemo(() => alertItems.filter((i) => i.status === 'Zerado'), [alertItems]);
+  const shelfCriticos = useMemo(() => alertItems.filter((i) => i.status === 'Crítico'), [alertItems]);
+  const shelfBaixos = useMemo(() => alertItems.filter((i) => i.status === 'Baixo'), [alertItems]);
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => {
@@ -134,7 +132,6 @@ export const ReplenishmentPage: React.FC = () => {
 
   const handleGeneratePurchase = () => {
     const idsToInclude = Array.from(selectedIds);
-    // Salvar itens temporários na sessionStorage para carregar direto no editor de compra
     sessionStorage.setItem('pendingPurchaseMaterialIds', JSON.stringify(idsToInclude));
     navigate('/compras?nova=true');
   };
@@ -177,7 +174,7 @@ export const ReplenishmentPage: React.FC = () => {
     navigate('/compras');
   };
 
-  // Dados para Gráfico de Barras Horizontais (Top 6 mais críticos)
+  // Gráficos Industriais
   const chartDataBar = useMemo(() => {
     return alertItems.slice(0, 7).map((item) => ({
       name: item.material.name.length > 18 ? item.material.name.slice(0, 18) + '...' : item.material.name,
@@ -186,220 +183,218 @@ export const ReplenishmentPage: React.FC = () => {
     }));
   }, [alertItems]);
 
-  // Dados para Gráfico de Rosca de Distribuição
   const chartDataPie = [
-    { name: 'OK', value: okList.length, color: '#22C55E' },
-    { name: 'Baixo', value: lowList.length, color: '#F59E0B' },
-    { name: 'Crítico', value: criticalList.length, color: '#EF4444' },
-    { name: 'Zerado', value: zeroList.length, color: '#991B1B' },
+    { name: 'OK', value: okList.length, color: '#2F7D4F' },
+    { name: 'Baixo', value: lowList.length, color: '#E08A00' },
+    { name: 'Crítico', value: criticalList.length, color: '#D13B2E' },
+    { name: 'Zerado', value: zeroList.length, color: '#181714' },
   ].filter((d) => d.value > 0);
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-150">
-      {/* Cabeçalho da Tela */}
-      <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-sige border border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-900 font-display">
-            Painel de Reposição de Estoque
-          </h1>
-          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-            Monitoramento de níveis críticos, cálculo de compra sugerida e geração em lote
-          </p>
-        </div>
-
-        {alertItems.length > 0 && (
+    <div className="space-y-6">
+      {/* Cabeçalho da Página */}
+      <PageHeader
+        title="QUADRO DE REPOSIÇÃO"
+        subtitle="MONITORAMENTO DE DEFASAGEM, COBERTURA POR DIAS E DISPARO DE COMPRAS"
+        stamp="PRATELEIRAS"
+        contextLine={`${alertItems.length} materiais em alerta de reposição`}
+        actions={
           <div className="flex items-center gap-2">
-            <button
-              onClick={selectAll}
-              className="text-xs font-semibold px-3 py-2 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 transition-colors"
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setShowCharts(!showCharts)}
+              icon="sliders"
             >
-              {selectedIds.size === alertItems.length ? 'Desmarcar Todos' : 'Selecionar Todos'}
-            </button>
+              {showCharts ? 'OCULTAR GRÁFICOS' : 'VER GRÁFICOS'}
+            </Button>
+            {alertItems.length > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={selectAll}
+                icon="check"
+              >
+                {selectedIds.size === alertItems.length ? 'DESMARCAR TODOS' : 'SELECIONAR TODOS'}
+              </Button>
+            )}
           </div>
-        )}
-      </div>
+        }
+      />
 
-      {/* Faixa com 3 Contadores Clicáveis que Filtram a Tela */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-        {/* Zerado */}
+      {/* 3 Contadores Industriais de Nível de Alerta */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {/* Zerados */}
         <button
           type="button"
           onClick={() =>
             setSelectedSeverity((prev) => (prev === 'Zerado' ? 'TODOS' : 'Zerado'))
           }
-          className={`flex items-center justify-between p-4 rounded-2xl border-2 transition-all text-left ${
+          className={`p-4 border-2 transition-all text-left flex items-center justify-between ${
             selectedSeverity === 'Zerado'
-              ? 'border-red-900 bg-red-950/15 shadow-md ring-2 ring-red-800/30'
-              : 'border-red-900/20 bg-red-950/5 hover:border-red-900/40'
+              ? 'border-almox-tinta bg-almox-papel shadow-[3px_3px_0_var(--almox-tinta)]'
+              : 'border-almox-linha bg-almox-papel-2 hover:border-almox-aco'
           }`}
         >
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-red-950/20 text-sige-zero flex items-center justify-center">
-              <XCircle size={22} className="stroke-[2.5]" />
+            <div className="w-10 h-10 border-2 border-almox-tinta hazard-stripes flex items-center justify-center">
+              <span className="font-mono text-xs font-bold text-white bg-almox-tinta px-1">00</span>
             </div>
             <div>
-              <p className="text-xs font-bold text-red-900 uppercase tracking-wider">Zerados</p>
-              <p className="text-xs text-red-700/80">Estoque nulo (0)</p>
+              <p className="font-display font-bold text-xs uppercase tracking-wider text-almox-tinta">
+                Materiais Zerados
+              </p>
+              <p className="font-mono text-[10px] text-almox-aco uppercase">Estoque nulo (0)</p>
             </div>
           </div>
-          <div className="text-2xl font-black text-red-950 font-display">
+          <div className="font-mono font-black text-2xl text-almox-tinta tabular-nums">
             {zeroList.length}
           </div>
         </button>
 
-        {/* Crítico */}
+        {/* Críticos */}
         <button
           type="button"
           onClick={() =>
             setSelectedSeverity((prev) => (prev === 'Crítico' ? 'TODOS' : 'Crítico'))
           }
-          className={`flex items-center justify-between p-4 rounded-2xl border-2 transition-all text-left ${
+          className={`p-4 border-2 transition-all text-left flex items-center justify-between ${
             selectedSeverity === 'Crítico'
-              ? 'border-sige-critical bg-red-100 shadow-md ring-2 ring-red-400/30'
-              : 'border-red-200 bg-red-50/70 hover:border-red-300'
+              ? 'border-almox-status-critico bg-almox-papel shadow-[3px_3px_0_var(--almox-status-critico)]'
+              : 'border-almox-linha bg-almox-papel-2 hover:border-almox-status-critico'
           }`}
         >
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-red-100 text-sige-critical flex items-center justify-center">
-              <AlertCircle size={22} className="stroke-[2.5]" />
+            <div className="w-10 h-10 border-2 border-almox-status-critico bg-red-50 text-almox-status-critico flex items-center justify-center">
+              <Icon name="warning" size={20} />
             </div>
             <div>
-              <p className="text-xs font-bold text-sige-critical uppercase tracking-wider">Críticos</p>
-              <p className="text-xs text-red-700/80">Saldo ≤ 50% do mínimo</p>
+              <p className="font-display font-bold text-xs uppercase tracking-wider text-almox-status-critico">
+                Materiais Críticos
+              </p>
+              <p className="font-mono text-[10px] text-almox-aco uppercase">Saldo ≤ 50% do mínimo</p>
             </div>
           </div>
-          <div className="text-2xl font-black text-sige-critical font-display">
+          <div className="font-mono font-black text-2xl text-almox-status-critico tabular-nums">
             {criticalList.length}
           </div>
         </button>
 
-        {/* Baixo */}
+        {/* Baixos */}
         <button
           type="button"
           onClick={() =>
             setSelectedSeverity((prev) => (prev === 'Baixo' ? 'TODOS' : 'Baixo'))
           }
-          className={`flex items-center justify-between p-4 rounded-2xl border-2 transition-all text-left ${
+          className={`p-4 border-2 transition-all text-left flex items-center justify-between ${
             selectedSeverity === 'Baixo'
-              ? 'border-amber-500 bg-amber-100 shadow-md ring-2 ring-amber-400/30'
-              : 'border-amber-200 bg-amber-50/70 hover:border-amber-300'
+              ? 'border-almox-status-baixo bg-almox-papel shadow-[3px_3px_0_var(--almox-status-baixo)]'
+              : 'border-almox-linha bg-almox-papel-2 hover:border-almox-status-baixo'
           }`}
         >
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
-              <AlertTriangle size={22} className="stroke-[2.5]" />
+            <div className="w-10 h-10 border-2 border-almox-status-baixo bg-amber-50 text-almox-status-baixo flex items-center justify-center">
+              <Icon name="warning-circle" size={20} />
             </div>
             <div>
-              <p className="text-xs font-bold text-amber-800 uppercase tracking-wider">Baixos</p>
-              <p className="text-xs text-amber-700/80">Saldo ≤ 100% do mínimo</p>
+              <p className="font-display font-bold text-xs uppercase tracking-wider text-almox-status-baixo">
+                Estoque Baixo
+              </p>
+              <p className="font-mono text-[10px] text-almox-aco uppercase">Saldo ≤ 100% do mínimo</p>
             </div>
           </div>
-          <div className="text-2xl font-black text-amber-800 font-display">
+          <div className="font-mono font-black text-2xl text-almox-status-baixo tabular-nums">
             {lowList.length}
           </div>
         </button>
       </div>
 
-      {/* Gráficos Visuais de Reposição (Barras Horizontais Saldo x Mínimo + Rosca Distribuição) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* Gráfico 1: Barras Saldo vs Mínimo */}
-        <div className="lg:col-span-2 bg-white p-5 rounded-2xl shadow-sige border border-gray-100">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h3 className="text-sm font-bold text-gray-900 font-display">
-                Saldo Atual vs Estoque Mínimo (Itens Mais Críticos)
-              </h3>
-              <p className="text-xs text-gray-500">
-                Visualização direta da defasagem em relação ao patamar de segurança
-              </p>
+      {/* Gráficos Opcionais (Top Críticos + Rosca de Distribuição) */}
+      {showCharts && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 p-4 bg-almox-papel-2 border-2 border-almox-tinta animate-in fade-in duration-150">
+          <div className="lg:col-span-2">
+            <h3 className="font-display font-bold text-xs uppercase tracking-wider text-almox-tinta mb-1">
+              DEFASAGEM DE ESTOQUE (SALDO VS MÍNIMO)
+            </h3>
+            <p className="font-mono text-[10px] text-almox-aco mb-3 uppercase">
+              7 ITENS MAIS URGENTES EM RELAÇÃO AO PATAMAR DE SEGURANÇA
+            </p>
+            <div className="h-56 w-full font-mono text-xs">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartDataBar} layout="vertical" margin={{ left: 10, right: 20 }}>
+                  <XAxis type="number" tick={{ fontSize: 10 }} />
+                  <YAxis type="category" dataKey="name" tick={{ fontSize: 10 }} width={110} />
+                  <Tooltip />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
+                  <Bar dataKey="Saldo Atual" fill="#D13B2E" />
+                  <Bar dataKey="Estoque Mínimo" fill="#181714" opacity={0.3} />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
           </div>
 
-          <div className="h-64 w-full">
-            {chartDataBar.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-xs text-gray-400">
-                Nenhum item em alerta
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartDataBar} layout="vertical" margin={{ left: 20, right: 20 }}>
-                  <XAxis type="number" tick={{ fontSize: 11 }} />
-                  <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={120} />
-                  <Tooltip />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="Saldo Atual" fill="#EF4444" radius={[0, 4, 4, 0]} />
-                  <Bar dataKey="Estoque Mínimo" fill="#3B1F6E" radius={[0, 4, 4, 0]} opacity={0.4} />
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        </div>
-
-        {/* Gráfico 2: Rosca de Distribuição por Status */}
-        <div className="bg-white p-5 rounded-2xl shadow-sige border border-gray-100 flex flex-col justify-between">
-          <div>
-            <h3 className="text-sm font-bold text-gray-900 font-display">
-              Distribuição Geral do Estoque
+          <div className="border-t lg:border-t-0 lg:border-l border-almox-linha pt-4 lg:pt-0 lg:pl-4">
+            <h3 className="font-display font-bold text-xs uppercase tracking-wider text-almox-tinta mb-1">
+              DISTRIBUIÇÃO DA SAÚDE DO ESTOQUE
             </h3>
-            <p className="text-xs text-gray-500">Proporção dos status de saúde dos materiais</p>
-          </div>
-
-          <div className="h-48 w-full my-2">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={chartDataPie}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={45}
-                  outerRadius={75}
-                  paddingAngle={3}
-                  dataKey="value"
-                >
-                  {chartDataPie.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-gray-100">
-            {chartDataPie.map((d) => (
-              <div key={d.name} className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: d.color }} />
-                <span className="text-gray-600">{d.name}:</span>
-                <span className="font-bold text-gray-900">{d.value}</span>
-              </div>
-            ))}
+            <p className="font-mono text-[10px] text-almox-aco mb-2 uppercase">
+              PROPORÇÃO DOS STATUS GERAIS
+            </p>
+            <div className="h-44 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={chartDataPie}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={35}
+                    outerRadius={65}
+                    paddingAngle={2}
+                    dataKey="value"
+                  >
+                    {chartDataPie.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} stroke="#181714" strokeWidth={1} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 text-xs font-mono pt-2 border-t border-almox-linha">
+              {chartDataPie.map((d) => (
+                <div key={d.name} className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 border border-almox-tinta" style={{ backgroundColor: d.color }} />
+                  <span className="text-almox-aco uppercase text-[10px]">{d.name}:</span>
+                  <span className="font-bold text-almox-tinta">{d.value}</span>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Barra de Filtros adicionais (Categoria, Fornecedor, Ordenação e Alvo de Cobertura) */}
-      <div className="bg-white p-3.5 rounded-2xl shadow-sige border border-gray-100 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1.5 text-xs text-gray-500">
-            <Filter size={14} />
-            <select
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="py-1.5 px-3 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-500"
-            >
-              <option value="TODAS">Todas as Categorias</option>
-              {settings.categories.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </div>
+      {/* Barra de Filtros e Parâmetros Inteligentes */}
+      <div className="bg-almox-papel-2 border border-almox-tinta p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Categoria */}
+          <select
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            className="h-8 px-2.5 bg-almox-papel border border-almox-linha text-xs text-almox-tinta focus:border-almox-tinta focus:outline-none"
+          >
+            <option value="TODAS">Todas as Categorias</option>
+            {settings.categories.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
 
+          {/* Fornecedor */}
           <select
             value={selectedSupplier}
             onChange={(e) => setSelectedSupplier(e.target.value)}
-            className="py-1.5 px-3 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-500"
+            className="h-8 px-2.5 bg-almox-papel border border-almox-linha text-xs text-almox-tinta focus:border-almox-tinta focus:outline-none"
           >
             <option value="TODOS">Todos os Fornecedores</option>
             {settings.suppliers.map((s) => (
@@ -409,27 +404,25 @@ export const ReplenishmentPage: React.FC = () => {
             ))}
           </select>
 
-          <div className="flex items-center gap-1.5 text-xs text-gray-500">
-            <Zap size={14} className="text-amber-500" />
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as 'urgency' | 'status' | 'consumption' | 'volume')}
-              className="py-1.5 px-3 bg-purple-50 border border-purple-200 rounded-xl text-xs font-semibold text-purple-900 focus:outline-none focus:ring-2 focus:ring-purple-500"
-            >
-              <option value="urgency">Ordenar: Mais Urgentes (Cobertura)</option>
-              <option value="status">Ordenar: Status Crítico Primeiro</option>
-              <option value="consumption">Ordenar: Maior Consumo Diário</option>
-              <option value="volume">Ordenar: Maior Volume de Compra</option>
-            </select>
-          </div>
+          {/* Ordenação */}
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+            className="h-8 px-2.5 bg-almox-papel border border-almox-tinta font-bold text-xs text-almox-tinta focus:outline-none"
+          >
+            <option value="urgency">Ordenar: Mais Urgentes (Cobertura)</option>
+            <option value="status">Ordenar: Status Crítico Primeiro</option>
+            <option value="consumption">Ordenar: Maior Consumo Diário</option>
+            <option value="volume">Ordenar: Maior Volume de Compra</option>
+          </select>
 
-          <div className="flex items-center gap-1.5 text-xs text-gray-500">
-            <Clock size={14} className="text-purple-600" />
-            <span className="text-[11px] font-medium text-gray-600">Meta cobertura:</span>
+          {/* Meta de Cobertura */}
+          <div className="flex items-center gap-1.5 bg-almox-papel px-2.5 h-8 border border-almox-linha">
+            <span className="text-[10px] text-almox-aco uppercase font-bold">Meta Cobertura:</span>
             <select
               value={coverageTargetDays}
               onChange={(e) => setCoverageTargetDays(Number(e.target.value))}
-              className="py-1.5 px-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-500"
+              className="bg-transparent font-bold text-xs text-almox-tinta focus:outline-none"
             >
               <option value={15}>15 dias</option>
               <option value={30}>30 dias (padrão)</option>
@@ -439,208 +432,175 @@ export const ReplenishmentPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="text-xs text-gray-500 flex items-center gap-2">
-          <span>Fator de reposição: <strong className="text-gray-800">{settings.replenishFactor}x mín.</strong></span>
+        <div className="text-[11px] text-almox-aco">
+          FATOR MÍNIMO: <strong className="text-almox-tinta">{settings.replenishFactor}x</strong>
         </div>
       </div>
 
-      {/* Grade de Cards Visuais (3 a 4 por linha no desktop) */}
+      {/* QUADRO DE PRATELEIRAS FÍSICAS (SHELVES BOARD COM VIGAS DE SUSTENTAÇÃO) */}
       {alertItems.length === 0 ? (
-        <div className="bg-white p-12 rounded-3xl shadow-sige border border-gray-100 text-center max-w-xl mx-auto">
-          <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-4">
-            <CheckCircle2 size={36} />
+        <div className="bg-almox-papel-2 border-2 border-almox-tinta p-12 text-center max-w-lg mx-auto shadow-card">
+          <div className="w-12 h-12 border-2 border-almox-status-ok bg-almox-papel text-almox-status-ok flex items-center justify-center mx-auto mb-3">
+            <Icon name="check" size={24} weight="bold" />
           </div>
-          <h3 className="text-lg font-bold text-gray-900 font-display">
-            Tudo em dia com o estoque!
+          <h3 className="font-display font-semibold text-lg text-almox-tinta uppercase tracking-tight">
+            ESTOQUE 100% REGULARIZADO
           </h3>
-          <p className="text-sm text-gray-500 mt-1 max-w-sm mx-auto">
-            Nenhum material está com saldo abaixo do estoque mínimo para os filtros selecionados.
+          <p className="font-mono text-xs text-almox-aco mt-1">
+            Nenhum material está com saldo abaixo do patamar de segurança para os filtros ativos.
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {alertItems.map((item) => {
-            const mat = item.material;
-            const isSelected = selectedIds.has(mat.id);
-            const deficit = Math.max(0, mat.minStock - item.currentStock);
-            const percentage = mat.minStock > 0 ? Math.min(100, Math.round((item.currentStock / mat.minStock) * 100)) : 100;
-
-            const isZero = item.status === 'Zerado';
-            const isCritical = item.status === 'Crítico';
-            const coverage = item.consumption.daysOfCoverage;
-            const daily = item.consumption.dailyConsumption;
-
-            return (
-              <div
-                key={mat.id}
-                onClick={() => toggleSelect(mat.id)}
-                className={`bg-white rounded-2xl p-4 border-2 shadow-sige transition-all cursor-pointer relative flex flex-col justify-between hover:shadow-md ${
-                  isSelected
-                    ? 'border-sige-purple ring-2 ring-purple-500/20'
-                    : isZero
-                    ? 'border-red-900/30 bg-red-950/2'
-                    : isCritical
-                    ? 'border-red-300'
-                    : 'border-amber-200'
-                }`}
-              >
-                {/* Topo do Card: Checkbox + Código e Categoria */}
-                <div>
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => {}} // tratado pelo clique do card
-                        className="w-4 h-4 rounded text-sige-purple focus:ring-purple-500 border-gray-300 pointer-events-none"
-                      />
-                      <span className="font-mono text-xs font-semibold text-gray-500">
-                        {mat.code}
-                      </span>
-                    </div>
-
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
-                        isZero
-                          ? 'bg-red-950/10 text-red-900 border border-red-900/20'
-                          : isCritical
-                          ? 'bg-red-100 text-red-700 border border-red-200'
-                          : 'bg-amber-100 text-amber-800 border border-amber-200'
-                      }`}
-                    >
-                      {item.status}
-                    </span>
-                  </div>
-
-                  {/* Nome do Material */}
-                  <h4 className="font-bold text-gray-900 text-sm leading-snug line-clamp-2 min-h-[2.5rem]">
-                    {mat.name}
-                  </h4>
-                  <p className="text-[11px] text-gray-400 mt-0.5 flex items-center justify-between">
-                    <span>{mat.category}</span>
-                    <span className="text-gray-500 font-medium">{mat.defaultSupplier}</span>
-                  </p>
-
-                  {/* Badge de Cobertura Inteligente */}
-                  <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
-                    {coverage === 0 ? (
-                      <Badge variant="danger" size="sm" dot>Esgotado (0 dias)</Badge>
-                    ) : coverage <= 7 ? (
-                      <Badge variant="danger" size="sm" dot>{coverage} dias de cobertura</Badge>
-                    ) : coverage <= 15 ? (
-                      <Badge variant="warning" size="sm" dot>{coverage} dias de cobertura</Badge>
-                    ) : coverage === Infinity ? (
-                      <Badge variant="neutral" size="sm">Sem saídas recentes</Badge>
-                    ) : (
-                      <Badge variant="info" size="sm">{coverage} dias de cobertura</Badge>
-                    )}
-
-                    {daily > 0 && (
-                      <span className="text-[10px] text-gray-500 font-medium flex items-center gap-1">
-                        <TrendingDown size={11} className="text-gray-400" />
-                        {formatNumber(daily)} {mat.unit}/dia
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Destaque Saldo / Mínimo */}
-                  <div className="my-3 p-2.5 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-between">
-                    <div>
-                      <span className="text-[10px] uppercase font-semibold text-gray-400 block">
-                        Saldo / Mínimo
-                      </span>
-                      <div className="flex items-baseline gap-1">
-                        <span
-                          className={`text-lg font-black ${
-                            isZero
-                              ? 'text-red-950'
-                              : isCritical
-                              ? 'text-red-600'
-                              : 'text-amber-600'
-                          }`}
-                        >
-                          {formatNumber(item.currentStock)}
-                        </span>
-                        <span className="text-xs text-gray-400 font-semibold">
-                          / {formatNumber(mat.minStock)} {mat.unit}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="text-right">
-                      <span className="text-[10px] uppercase font-semibold text-gray-400 block">
-                        Faltam p/ mín.
-                      </span>
-                      <span className="text-xs font-bold text-red-700">
-                        {formatNumber(deficit)} {mat.unit}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Mini Barra de Progresso */}
-                  <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden mb-3">
-                    <div
-                      className={`h-full rounded-full transition-all duration-300 ${
-                        isZero ? 'bg-red-950 w-0' : isCritical ? 'bg-red-500' : 'bg-amber-500'
-                      }`}
-                      style={{ width: `${Math.min(100, Math.max(isZero ? 0 : 5, percentage))}%` }}
-                    />
-                  </div>
+        <div className="space-y-8">
+          {/* PRATELEIRA 01: ITENS ZERADOS */}
+          {(selectedSeverity === 'TODOS' || selectedSeverity === 'Zerado') && shelfZerados.length > 0 && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between border-b-2 border-almox-tinta pb-1.5 font-mono">
+                <div className="flex items-center gap-2">
+                  <span className="hazard-stripes px-2 py-0.5 text-white font-bold text-[10px] border border-almox-tinta">
+                    RUPTURA
+                  </span>
+                  <h3 className="font-display font-bold text-base text-almox-tinta uppercase tracking-tight">
+                    PRATELEIRA 01 · MATERIAIS ZERADOS ({shelfZerados.length})
+                  </h3>
                 </div>
+                <span className="text-[10px] text-almox-aco uppercase">
+                  SALDO ESGOTADO · COMPRA PRIORITÁRIA
+                </span>
+              </div>
 
-                {/* Rodapé do Card: Quantidade Sugerida Inteligente */}
-                <div className="pt-2 border-t border-gray-100 flex items-center justify-between text-xs">
-                  <div>
-                    <span className="text-[10px] text-gray-400 block font-medium">Compra sugerida ({coverageTargetDays}d):</span>
-                    <span className="font-bold text-purple-900 text-sm">
-                      {formatNumber(item.smartPurchaseQty)} {mat.unit}
-                    </span>
-                  </div>
-
-                  <div className="text-right">
-                    <span className="text-[10px] text-gray-400 block">Última entrada:</span>
-                    <span className="text-[11px] font-medium text-gray-600">
-                      {formatDate(item.lastMovementDate)}
-                    </span>
-                  </div>
+              {/* Linha da prateleira física com rolagem lateral no mobile e viga de apoio */}
+              <div className="relative pb-3">
+                <div className="flex items-stretch gap-4 overflow-x-auto pb-4 pt-1 snap-x">
+                  {shelfZerados.map((item) => (
+                    <div key={item.material.id} className="w-72 sm:w-80 shrink-0 snap-start">
+                      <ShelfTag
+                        item={item}
+                        selected={selectedIds.has(item.material.id)}
+                        onSelect={() => toggleSelect(item.material.id)}
+                        onClick={() => toggleSelect(item.material.id)}
+                      />
+                    </div>
+                  ))}
+                </div>
+                {/* Viga Pesada de Prateleira Industrial de Almoxarifado */}
+                <div className="h-3 w-full bg-almox-tinta border-t border-almox-papel relative shadow-inner">
+                  <div className="absolute left-6 -top-1 w-2 h-5 bg-almox-aco border border-almox-tinta" />
+                  <div className="absolute right-6 -top-1 w-2 h-5 bg-almox-aco border border-almox-tinta" />
                 </div>
               </div>
-            );
-          })}
+            </div>
+          )}
+
+          {/* PRATELEIRA 02: ITENS CRÍTICOS */}
+          {(selectedSeverity === 'TODOS' || selectedSeverity === 'Crítico') && shelfCriticos.length > 0 && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between border-b-2 border-almox-tinta pb-1.5 font-mono">
+                <div className="flex items-center gap-2">
+                  <span className="bg-[#D13B2E] text-white px-2 py-0.5 font-bold text-[10px] border border-almox-tinta">
+                    CRÍTICO
+                  </span>
+                  <h3 className="font-display font-bold text-base text-almox-tinta uppercase tracking-tight">
+                    PRATELEIRA 02 · ESTOQUE CRÍTICO ({shelfCriticos.length})
+                  </h3>
+                </div>
+                <span className="text-[10px] text-almox-aco uppercase">
+                  SALDO ≤ 50% DO ESTOQUE MÍNIMO
+                </span>
+              </div>
+
+              <div className="relative pb-3">
+                <div className="flex items-stretch gap-4 overflow-x-auto pb-4 pt-1 snap-x">
+                  {shelfCriticos.map((item) => (
+                    <div key={item.material.id} className="w-72 sm:w-80 shrink-0 snap-start">
+                      <ShelfTag
+                        item={item}
+                        selected={selectedIds.has(item.material.id)}
+                        onSelect={() => toggleSelect(item.material.id)}
+                        onClick={() => toggleSelect(item.material.id)}
+                      />
+                    </div>
+                  ))}
+                </div>
+                {/* Viga de Prateleira */}
+                <div className="h-3 w-full bg-almox-tinta border-t border-almox-papel relative shadow-inner">
+                  <div className="absolute left-6 -top-1 w-2 h-5 bg-almox-aco border border-almox-tinta" />
+                  <div className="absolute right-6 -top-1 w-2 h-5 bg-almox-aco border border-almox-tinta" />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* PRATELEIRA 03: ITENS BAIXOS */}
+          {(selectedSeverity === 'TODOS' || selectedSeverity === 'Baixo') && shelfBaixos.length > 0 && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between border-b-2 border-almox-tinta pb-1.5 font-mono">
+                <div className="flex items-center gap-2">
+                  <span className="bg-[#E08A00] text-almox-tinta font-bold text-[10px] px-2 py-0.5 border border-almox-tinta">
+                    ATENÇÃO
+                  </span>
+                  <h3 className="font-display font-bold text-base text-almox-tinta uppercase tracking-tight">
+                    PRATELEIRA 03 · ESTOQUE BAIXO ({shelfBaixos.length})
+                  </h3>
+                </div>
+                <span className="text-[10px] text-almox-aco uppercase">
+                  SALDO ≤ 100% DO ESTOQUE MÍNIMO
+                </span>
+              </div>
+
+              <div className="relative pb-3">
+                <div className="flex items-stretch gap-4 overflow-x-auto pb-4 pt-1 snap-x">
+                  {shelfBaixos.map((item) => (
+                    <div key={item.material.id} className="w-72 sm:w-80 shrink-0 snap-start">
+                      <ShelfTag
+                        item={item}
+                        selected={selectedIds.has(item.material.id)}
+                        onSelect={() => toggleSelect(item.material.id)}
+                        onClick={() => toggleSelect(item.material.id)}
+                      />
+                    </div>
+                  ))}
+                </div>
+                {/* Viga de Prateleira */}
+                <div className="h-3 w-full bg-almox-tinta border-t border-almox-papel relative shadow-inner">
+                  <div className="absolute left-6 -top-1 w-2 h-5 bg-almox-aco border border-almox-tinta" />
+                  <div className="absolute right-6 -top-1 w-2 h-5 bg-almox-aco border border-almox-tinta" />
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
-      {/* BARRA FLUTUANTE DE AÇÃO EM LOTE AO SELECIONAR ITENS */}
+      {/* BARRA FLUTUANTE DE AÇÃO EM LOTE AO SELECIONAR ETIQUETAS */}
       {selectedIds.size > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-sige-purple-dark text-white px-6 py-3.5 rounded-2xl shadow-2xl border border-purple-500/40 flex items-center gap-4 animate-in slide-in-from-bottom-5 duration-200 print:hidden">
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-almox-tinta text-almox-papel px-5 py-3 border-2 border-almox-tinta shadow-hard-lg flex items-center gap-4 animate-in slide-in-from-bottom-5 duration-200 font-mono text-xs">
           <div className="flex items-center gap-2">
-            <span className="w-6 h-6 rounded-full bg-purple-500 text-white font-bold text-xs flex items-center justify-center">
+            <span className="w-6 h-6 bg-almox-sinal text-almox-tinta font-black text-xs flex items-center justify-center border border-almox-tinta">
               {selectedIds.size}
             </span>
-            <span className="text-xs sm:text-sm font-semibold">
-              {selectedIds.size === 1 ? 'material selecionado' : 'materiais selecionados'}
+            <span className="font-display uppercase font-bold text-xs tracking-wider">
+              {selectedIds.size === 1 ? 'Etiqueta selecionada' : 'Etiquetas selecionadas'}
             </span>
           </div>
 
           <div className="flex items-center gap-2">
             <Button
-              variant="outline"
-              size="md"
+              variant="secondary"
+              size="sm"
               onClick={handleGeneratePurchaseBySupplier}
-              icon={Layers}
-              className="bg-purple-900/40 text-purple-200 border-purple-400/50 hover:bg-purple-800/60 hover:text-white"
+              icon="tray"
             >
-              <span>Separar por Fornecedor</span>
+              SEPARAR POR FORNECEDOR
             </Button>
 
             <Button
-              variant="success"
-              size="md"
+              variant="primary"
+              size="sm"
               onClick={handleGeneratePurchase}
-              icon={ShoppingCart}
+              icon="arrow-right"
             >
-              <span>Gerar SC Unificada</span>
-              <ArrowRight size={14} className="ml-1" />
+              GERAR SOLICITAÇÃO UNIFICADA
             </Button>
           </div>
         </div>

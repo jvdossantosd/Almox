@@ -21,6 +21,9 @@ import {
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { StatusBadge } from '../components/common/StatusBadge';
+import { PageHeader } from '../components/layout/PageHeader';
+import { Tabs } from '../components/ui/Tabs';
+import { Icon } from '../components/common/Icon';
 import {
   ResponsiveContainer,
   Bar,
@@ -31,19 +34,6 @@ import {
   Line,
   ComposedChart,
 } from 'recharts';
-import {
-  TrendingUp,
-  FileSpreadsheet,
-  Printer,
-  DollarSign,
-  History,
-  Calendar,
-  Filter,
-  Layers,
-  Clock,
-  ArrowDownLeft,
-  ArrowUpRight,
-} from 'lucide-react';
 
 type ReportTab = 'valorizacao' | 'abc' | 'parados' | 'movimentacoes';
 
@@ -187,74 +177,29 @@ export const ReportsPage: React.FC = () => {
     };
   }, [periodFilteredMovements, materialsMap]);
 
+  const reportTabs = [
+    { id: 'valorizacao', label: 'Posição em R$', icon: 'table' as const },
+    { id: 'abc', label: 'Curva ABC (Pareto)', icon: 'tray' as const },
+    { id: 'parados', label: 'Itens Parados', icon: 'clock' as const },
+    { id: 'movimentacoes', label: 'Movimentação no Período', icon: 'calendar' as const },
+  ];
+
   return (
-    <div className="space-y-5 animate-in fade-in duration-150">
-      {/* Cabeçalho da Página com Abas */}
-      <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-sige border border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="p-2 bg-purple-100 text-purple-700 rounded-xl">
-              <TrendingUp size={22} />
-            </span>
-            <h1 className="text-xl sm:text-2xl font-bold text-gray-900 font-display">
-              Relatórios e Inteligência de Estoque
-            </h1>
-          </div>
-          <p className="text-xs sm:text-sm text-gray-500 mt-1">
-            Valorização patrimonial, classificação Curva ABC, diagnóstico de itens sem giro e movimentações
-          </p>
-        </div>
+    <div className="space-y-6">
+      {/* Cabeçalho Oficial */}
+      <PageHeader
+        title="RELATÓRIOS E INTELIGÊNCIA"
+        subtitle="VALORIZAÇÃO PATRIMONIAL, CURVA ABC, CAPITAL IMOBILIZADO E FLUXO HISTÓRICO"
+        stamp="ANALÍTICO"
+      />
 
-        {/* 4 Abas de Relatório */}
-        <div className="flex items-center gap-1 p-1 bg-gray-100 rounded-2xl shrink-0 self-start md:self-center overflow-x-auto print:hidden">
-          <button
-            onClick={() => setActiveTab('valorizacao')}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap ${
-              activeTab === 'valorizacao'
-                ? 'bg-white text-purple-800 shadow-sm'
-                : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            <DollarSign size={15} />
-            <span>Posição em R$</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('abc')}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap ${
-              activeTab === 'abc'
-                ? 'bg-white text-purple-800 shadow-sm'
-                : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            <Layers size={15} />
-            <span>Curva ABC</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('parados')}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap ${
-              activeTab === 'parados'
-                ? 'bg-white text-purple-800 shadow-sm'
-                : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            <Clock size={15} />
-            <span>Itens Parados</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('movimentacoes')}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap ${
-              activeTab === 'movimentacoes'
-                ? 'bg-white text-purple-800 shadow-sm'
-                : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            <History size={15} />
-            <span>Movimentação</span>
-          </button>
-        </div>
+      {/* 4 Abas Industriais */}
+      <div className="print:hidden">
+        <Tabs
+          tabs={reportTabs}
+          activeTab={activeTab}
+          onChange={(id) => setActiveTab(id as ReportTab)}
+        />
       </div>
 
       {/* ============================================================== */}
@@ -263,56 +208,61 @@ export const ReportsPage: React.FC = () => {
       {activeTab === 'valorizacao' && (
         <div className="space-y-4">
           {/* Cards de Métricas */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sige">
-              <span className="text-xs text-gray-400 font-semibold uppercase block">Valor Total Estoque</span>
-              <span className="text-xl sm:text-2xl font-black text-emerald-700 font-display tabular-nums mt-1 block">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono">
+            <div className="bg-almox-papel-2 p-4 border border-almox-tinta">
+              <span className="text-[10px] text-almox-aco font-bold uppercase block tracking-wider">
+                VALOR TOTAL DO ESTOQUE
+              </span>
+              <span className="text-xl sm:text-2xl font-black text-almox-status-ok tabular-nums mt-1 block">
                 {formatCurrency(valuationStats.totalValue)}
               </span>
             </div>
 
-            <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sige">
-              <span className="text-xs text-gray-400 font-semibold uppercase block">Saldo Físico Total</span>
-              <span className="text-xl sm:text-2xl font-black text-purple-950 font-display tabular-nums mt-1 block">
+            <div className="bg-almox-papel-2 p-4 border border-almox-linha">
+              <span className="text-[10px] text-almox-aco font-bold uppercase block tracking-wider">
+                SALDO FÍSICO TOTAL
+              </span>
+              <span className="text-xl sm:text-2xl font-black text-almox-tinta tabular-nums mt-1 block">
                 {formatNumber(valuationStats.totalPhysicalStock)} un
               </span>
             </div>
 
-            <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sige">
-              <span className="text-xs text-gray-400 font-semibold uppercase block">Materiais Listados</span>
-              <span className="text-xl sm:text-2xl font-black text-gray-900 font-display tabular-nums mt-1 block">
+            <div className="bg-almox-papel-2 p-4 border border-almox-linha">
+              <span className="text-[10px] text-almox-aco font-bold uppercase block tracking-wider">
+                MATERIAIS LISTADOS
+              </span>
+              <span className="text-xl sm:text-2xl font-black text-almox-tinta tabular-nums mt-1 block">
                 {valuationStats.totalItems}
               </span>
             </div>
 
-            <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sige">
-              <span className="text-xs text-gray-400 font-semibold uppercase block">Média por Item</span>
-              <span className="text-xl sm:text-2xl font-black text-blue-700 font-display tabular-nums mt-1 block">
+            <div className="bg-almox-papel-2 p-4 border border-almox-linha">
+              <span className="text-[10px] text-almox-aco font-bold uppercase block tracking-wider">
+                CUSTO MÉDIO POR ITEM
+              </span>
+              <span className="text-xl sm:text-2xl font-black text-almox-saida tabular-nums mt-1 block">
                 {formatCurrency(valuationStats.avgCost)}
               </span>
             </div>
           </div>
 
           {/* Filtros e Ações da Posição */}
-          <div className="bg-white p-3 rounded-xl border border-gray-100 shadow-sige flex flex-wrap items-center justify-between gap-3 print:hidden">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                <Filter size={14} />
-                <select
-                  value={valuationCategory}
-                  onChange={(e) => setValuationCategory(e.target.value)}
-                  className="py-1.5 px-3 bg-gray-50 border border-gray-200 rounded-lg text-xs font-semibold focus:outline-none"
-                >
-                  {categories.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
-              </div>
+          <div className="bg-almox-papel-2 p-3 border border-almox-tinta flex flex-wrap items-center justify-between gap-3 print:hidden font-mono text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={valuationCategory}
+                onChange={(e) => setValuationCategory(e.target.value)}
+                className="h-8 px-2.5 bg-almox-papel border border-almox-linha text-xs text-almox-tinta focus:border-almox-tinta focus:outline-none"
+              >
+                {categories.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
 
               <select
                 value={valuationStatus}
                 onChange={(e) => setValuationStatus(e.target.value as 'TODOS' | StockStatus)}
-                className="py-1.5 px-3 bg-gray-50 border border-gray-200 rounded-lg text-xs font-semibold focus:outline-none"
+                className="h-8 px-2.5 bg-almox-papel border border-almox-linha text-xs uppercase font-bold text-almox-tinta focus:border-almox-tinta focus:outline-none"
               >
                 <option value="TODOS">Todos os Status</option>
                 <option value="OK">OK</option>
@@ -327,58 +277,58 @@ export const ReportsPage: React.FC = () => {
                 variant="outline"
                 size="sm"
                 onClick={() => exportStockToExcel(valuationFiltered, 'posicao_estoque_valorizada.xlsx')}
-                icon={FileSpreadsheet}
+                icon="excel"
               >
-                Exportar Excel
+                EXPORTAR EXCEL
               </Button>
               <Button
                 variant="secondary"
                 size="sm"
                 onClick={() => window.print()}
-                icon={Printer}
+                icon="print"
               >
-                Imprimir Relatório
+                IMPRIMIR RELATÓRIO
               </Button>
             </div>
           </div>
 
           {/* Tabela de Posição Valorizada */}
-          <div className="bg-white rounded-2xl shadow-sige border border-gray-200 overflow-hidden">
+          <div className="bg-almox-papel-2 border border-almox-tinta overflow-hidden shadow-card">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead className="bg-gray-50/90 border-b border-gray-200 text-gray-600 font-bold uppercase tracking-wider">
+              <table className="w-full text-left text-xs border-collapse font-mono">
+                <thead className="bg-almox-papel border-b-2 border-almox-tinta text-almox-tinta font-bold uppercase text-[11px]">
                   <tr>
-                    <th className="py-3 px-4">Código</th>
-                    <th className="py-3 px-4">Material</th>
-                    <th className="py-3 px-4">Categoria</th>
-                    <th className="py-3 px-4 text-right">Saldo Físico</th>
-                    <th className="py-3 px-4 text-right">Custo Unitário</th>
-                    <th className="py-3 px-4 text-right">Valor Total (R$)</th>
-                    <th className="py-3 px-4 text-center">Status</th>
+                    <th className="py-2.5 px-3">CÓDIGO</th>
+                    <th className="py-2.5 px-4 font-sans font-semibold">MATERIAL</th>
+                    <th className="py-2.5 px-3">CATEGORIA</th>
+                    <th className="py-2.5 px-4 text-right">SALDO FÍSICO</th>
+                    <th className="py-2.5 px-4 text-right">CUSTO UNITÁRIO</th>
+                    <th className="py-2.5 px-4 text-right">VALOR TOTAL (R$)</th>
+                    <th className="py-2.5 px-3 text-center">STATUS</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
+                <tbody className="divide-y divide-almox-linha">
                   {valuationFiltered.map((item) => (
-                    <tr key={item.material.id} className="hover:bg-purple-50/20 transition-colors">
-                      <td className="py-2.5 px-4 font-mono font-bold text-gray-700">
+                    <tr key={item.material.id} className="hover:bg-almox-papel transition-colors">
+                      <td className="py-2 px-3 font-bold text-almox-tinta">
                         {item.material.code}
                       </td>
-                      <td className="py-2.5 px-4 font-semibold text-gray-900">
+                      <td className="py-2 px-4 font-sans font-semibold text-almox-tinta">
                         {item.material.name}
                       </td>
-                      <td className="py-2.5 px-4 text-gray-500">
+                      <td className="py-2 px-3 text-almox-aco uppercase text-[10px]">
                         {item.material.category}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-bold text-gray-800">
+                      <td className="py-2 px-4 text-right font-bold text-almox-tinta tabular-nums">
                         {formatNumber(item.currentStock)} {item.material.unit}
                       </td>
-                      <td className="py-2.5 px-4 text-right text-gray-600 font-medium">
+                      <td className="py-2 px-4 text-right text-almox-aco tabular-nums">
                         {formatCurrency(item.material.unitCost)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-bold text-emerald-800">
+                      <td className="py-2 px-4 text-right font-bold text-almox-status-ok tabular-nums">
                         {formatCurrency(item.totalValue)}
                       </td>
-                      <td className="py-2.5 px-4 text-center">
+                      <td className="py-2 px-3 text-center">
                         <StatusBadge status={item.status} size="sm" />
                       </td>
                     </tr>
@@ -396,141 +346,141 @@ export const ReportsPage: React.FC = () => {
       {activeTab === 'abc' && (
         <div className="space-y-4">
           {/* Cards de Resumo ABC */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-white p-4 rounded-2xl border-2 border-purple-300 shadow-sige">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono">
+            <div className="bg-almox-papel-2 p-4 border-2 border-almox-tinta shadow-card">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-purple-900 uppercase">Classe A (80% do Valor)</span>
-                <Badge variant="purple" size="sm">Controle Rigoroso</Badge>
+                <span className="text-[10px] font-bold text-almox-tinta uppercase tracking-wider">CLASSE A (80% DO VALOR)</span>
+                <Badge variant="sinal" size="xs">PRIORIDADE 1</Badge>
               </div>
-              <p className="text-2xl font-black text-purple-950 font-display mt-2">
+              <p className="text-2xl font-black text-almox-tinta mt-2 tabular-nums">
                 {formatCurrency(abcStats.classA.val)}
               </p>
-              <p className="text-xs text-gray-500 mt-1">
-                {abcStats.classA.count} materiais ({roundPrecision(abcStats.classA.pct, 1)}% do valor)
+              <p className="text-[11px] text-almox-aco mt-1">
+                {abcStats.classA.count} materiais ({roundPrecision(abcStats.classA.pct, 1)}% do capital)
               </p>
             </div>
 
-            <div className="bg-white p-4 rounded-2xl border-2 border-amber-300 shadow-sige">
+            <div className="bg-almox-papel-2 p-4 border border-almox-linha">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-amber-800 uppercase">Classe B (15% do Valor)</span>
-                <Badge variant="warning" size="sm">Controle Moderado</Badge>
+                <span className="text-[10px] font-bold text-almox-status-baixo uppercase tracking-wider">CLASSE B (15% DO VALOR)</span>
+                <Badge variant="warning" size="xs">PRIORIDADE 2</Badge>
               </div>
-              <p className="text-2xl font-black text-amber-900 font-display mt-2">
+              <p className="text-2xl font-black text-almox-status-baixo mt-2 tabular-nums">
                 {formatCurrency(abcStats.classB.val)}
               </p>
-              <p className="text-xs text-gray-500 mt-1">
-                {abcStats.classB.count} materiais ({roundPrecision(abcStats.classB.pct, 1)}% do valor)
+              <p className="text-[11px] text-almox-aco mt-1">
+                {abcStats.classB.count} materiais ({roundPrecision(abcStats.classB.pct, 1)}% do capital)
               </p>
             </div>
 
-            <div className="bg-white p-4 rounded-2xl border-2 border-blue-200 shadow-sige">
+            <div className="bg-almox-papel-2 p-4 border border-almox-linha">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-blue-800 uppercase">Classe C (5% do Valor)</span>
-                <Badge variant="neutral" size="sm">Controle Simplificado</Badge>
+                <span className="text-[10px] font-bold text-almox-saida uppercase tracking-wider">CLASSE C (5% DO VALOR)</span>
+                <Badge variant="neutral" size="xs">PRIORIDADE 3</Badge>
               </div>
-              <p className="text-2xl font-black text-blue-950 font-display mt-2">
+              <p className="text-2xl font-black text-almox-saida mt-2 tabular-nums">
                 {formatCurrency(abcStats.classC.val)}
               </p>
-              <p className="text-xs text-gray-500 mt-1">
-                {abcStats.classC.count} materiais ({roundPrecision(abcStats.classC.pct, 1)}% do valor)
+              <p className="text-[11px] text-almox-aco mt-1">
+                {abcStats.classC.count} materiais ({roundPrecision(abcStats.classC.pct, 1)}% do capital)
               </p>
             </div>
           </div>
 
           {/* Gráfico Combinado Pareto ABC */}
-          <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sige">
-            <h3 className="text-sm font-bold text-gray-900 font-display mb-1">
-              Gráfico de Pareto da Curva ABC (Top 15 Materiais Mais Relevantes)
+          <div className="bg-almox-papel-2 p-5 border border-almox-tinta shadow-card">
+            <h3 className="font-display font-bold text-xs uppercase tracking-wider text-almox-tinta mb-1">
+              GRÁFICO DE PARETO DA CURVA ABC (TOP 15 MATERIAIS DE MAIOR IMPACTO)
             </h3>
-            <p className="text-xs text-gray-500 mb-4">
-              Barras indicam o valor absoluto em R$ e a linha vermelha demonstra o percentual acumulado.
+            <p className="font-mono text-[10px] text-almox-aco mb-4 uppercase">
+              BARRAS INDICAM O VALOR EM R$ E A LINHA DEMONSTRA O PERCENTUAL ACUMULADO.
             </p>
-            <div className="h-64 w-full">
+            <div className="h-64 w-full font-mono text-xs">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={abcChartData} margin={{ top: 10, right: 20, left: 10, bottom: 20 }}>
-                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                  <YAxis yAxisId="left" tick={{ fontSize: 11 }} />
-                  <YAxis yAxisId="right" orientation="right" unit="%" tick={{ fontSize: 11 }} domain={[0, 100]} />
+                  <XAxis dataKey="name" tick={{ fontSize: 10 }} />
+                  <YAxis yAxisId="left" tick={{ fontSize: 10 }} />
+                  <YAxis yAxisId="right" orientation="right" unit="%" tick={{ fontSize: 10 }} domain={[0, 100]} />
                   <Tooltip />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar yAxisId="left" dataKey="Valor (R$)" fill="#5B21B6" radius={[4, 4, 0, 0]} />
-                  <Line yAxisId="right" type="monotone" dataKey="% Acumulada" stroke="#EF4444" strokeWidth={2.5} dot={{ r: 3 }} />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
+                  <Bar yAxisId="left" dataKey="Valor (R$)" fill="#181714" />
+                  <Line yAxisId="right" type="monotone" dataKey="% Acumulada" stroke="#D13B2E" strokeWidth={2} dot={{ r: 3 }} />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
           </div>
 
           {/* Ações e Tabela ABC */}
-          <div className="bg-white p-3 rounded-xl border border-gray-100 shadow-sige flex items-center justify-between print:hidden">
-            <span className="text-xs font-semibold text-gray-600">
-              Total de itens analisados: <strong>{abcData.length}</strong>
+          <div className="bg-almox-papel-2 p-3 border border-almox-tinta flex items-center justify-between print:hidden font-mono text-xs">
+            <span className="text-almox-aco">
+              TOTAL DE ITENS ANALISADOS: <strong className="text-almox-tinta">{abcData.length}</strong>
             </span>
             <div className="flex items-center gap-2">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => exportAbcToExcel(abcData)}
-                icon={FileSpreadsheet}
+                icon="excel"
               >
-                Exportar Excel
+                EXPORTAR EXCEL
               </Button>
               <Button
                 variant="secondary"
                 size="sm"
                 onClick={() => window.print()}
-                icon={Printer}
+                icon="print"
               >
-                Imprimir A4
+                IMPRIMIR A4
               </Button>
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl shadow-sige border border-gray-200 overflow-hidden">
+          <div className="bg-almox-papel-2 border border-almox-tinta overflow-hidden shadow-card">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead className="bg-gray-50 border-b border-gray-200 text-gray-600 font-bold uppercase tracking-wider">
+              <table className="w-full text-left text-xs border-collapse font-mono">
+                <thead className="bg-almox-papel border-b-2 border-almox-tinta text-almox-tinta font-bold uppercase text-[11px]">
                   <tr>
-                    <th className="py-3 px-3 text-center">Classe</th>
-                    <th className="py-3 px-4">Código</th>
-                    <th className="py-3 px-4">Material</th>
-                    <th className="py-3 px-4 text-right">Saldo</th>
-                    <th className="py-3 px-4 text-right">Valor em Estoque</th>
-                    <th className="py-3 px-4 text-right">% do Total</th>
-                    <th className="py-3 px-4 text-right">% Acumulada</th>
+                    <th className="py-2.5 px-3 text-center">CLASSE</th>
+                    <th className="py-2.5 px-3">CÓDIGO</th>
+                    <th className="py-2.5 px-4 font-sans font-semibold">MATERIAL</th>
+                    <th className="py-2.5 px-4 text-right">SALDO</th>
+                    <th className="py-2.5 px-4 text-right">VALOR EM ESTOQUE</th>
+                    <th className="py-2.5 px-4 text-right">% DO TOTAL</th>
+                    <th className="py-2.5 px-4 text-right">% ACUMULADA</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
+                <tbody className="divide-y divide-almox-linha">
                   {abcData.map((item) => (
-                    <tr key={item.material.id} className="hover:bg-purple-50/20 transition-colors">
-                      <td className="py-2.5 px-3 text-center">
+                    <tr key={item.material.id} className="hover:bg-almox-papel transition-colors">
+                      <td className="py-2 px-3 text-center">
                         <span
-                          className={`inline-block px-2 py-0.5 rounded-full font-black text-xs ${
+                          className={`inline-block px-2 py-0.5 font-bold text-[10px] border ${
                             item.abcClass === 'A'
-                              ? 'bg-purple-100 text-purple-900 border border-purple-200'
+                              ? 'bg-almox-sinal text-almox-tinta border-almox-tinta'
                               : item.abcClass === 'B'
-                              ? 'bg-amber-100 text-amber-900 border border-amber-200'
-                              : 'bg-blue-100 text-blue-900 border border-blue-200'
+                              ? 'bg-almox-papel-3 text-almox-tinta border-almox-linha'
+                              : 'bg-almox-papel text-almox-aco border-almox-linha'
                           }`}
                         >
-                          {item.abcClass}
+                          CLASSE {item.abcClass}
                         </span>
                       </td>
-                      <td className="py-2.5 px-4 font-mono font-bold text-gray-700">
+                      <td className="py-2 px-3 font-bold text-almox-tinta">
                         {item.material.code}
                       </td>
-                      <td className="py-2.5 px-4 font-semibold text-gray-900">
+                      <td className="py-2 px-4 font-sans font-semibold text-almox-tinta">
                         {item.material.name}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-bold text-gray-800">
+                      <td className="py-2 px-4 text-right font-bold text-almox-tinta tabular-nums">
                         {formatNumber(item.currentStock)} {item.material.unit}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-bold text-emerald-800">
+                      <td className="py-2 px-4 text-right font-bold text-almox-status-ok tabular-nums">
                         {formatCurrency(item.totalValue)}
                       </td>
-                      <td className="py-2.5 px-4 text-right text-gray-600 font-medium">
+                      <td className="py-2 px-4 text-right text-almox-aco tabular-nums">
                         {item.itemPercentage}%
                       </td>
-                      <td className="py-2.5 px-4 text-right font-bold text-purple-900">
+                      <td className="py-2 px-4 text-right font-bold text-almox-tinta tabular-nums">
                         {item.cumulativePercentage}%
                       </td>
                     </tr>
@@ -548,41 +498,40 @@ export const ReportsPage: React.FC = () => {
       {activeTab === 'parados' && (
         <div className="space-y-4">
           {/* Cards de Resumo */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="bg-white p-5 rounded-2xl border border-red-200 shadow-sige bg-red-50/30">
-              <span className="text-xs font-bold text-red-900 uppercase tracking-wider block">
-                Capital Imobilizado sem Giro ({staleThresholdDays}+ dias)
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 font-mono">
+            <div className="bg-almox-papel-2 p-5 border-2 border-almox-status-critico">
+              <span className="text-[10px] font-bold text-almox-status-critico uppercase tracking-wider block">
+                CAPITAL IMOBILIZADO SEM GIRO ({staleThresholdDays}+ DIAS)
               </span>
-              <p className="text-2xl sm:text-3xl font-black text-red-700 font-display mt-2">
+              <p className="text-2xl sm:text-3xl font-black text-almox-status-critico mt-2 tabular-nums">
                 {formatCurrency(totalImmobilizedStale)}
               </p>
-              <p className="text-xs text-red-700/80 mt-1">
-                Dinheiro parado na prateleira sem consumo recente.
+              <p className="text-xs text-almox-aco mt-1 font-sans">
+                Recursos financeiros parados na prateleira sem consumo recente.
               </p>
             </div>
 
-            <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sige">
-              <span className="text-xs font-bold text-gray-500 uppercase tracking-wider block">
-                Total de Itens Estagnados
+            <div className="bg-almox-papel-2 p-5 border border-almox-linha">
+              <span className="text-[10px] font-bold text-almox-aco uppercase tracking-wider block">
+                TOTAL DE ITENS ESTAGfilterADOS
               </span>
-              <p className="text-2xl sm:text-3xl font-black text-gray-900 font-display mt-2">
+              <p className="text-2xl sm:text-3xl font-black text-almox-tinta mt-2 tabular-nums">
                 {staleData.length} materiais
               </p>
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-almox-aco mt-1 font-sans">
                 Materiais ativos que possuem saldo mas não registraram saída no período.
               </p>
             </div>
           </div>
 
           {/* Filtro do Período de Corte e Exportação */}
-          <div className="bg-white p-3.5 rounded-xl border border-gray-100 shadow-sige flex flex-wrap items-center justify-between gap-3 print:hidden">
-            <div className="flex items-center gap-2 text-xs font-medium text-gray-700">
-              <Clock size={16} className="text-purple-600" />
-              <span>Sem saída há mais de:</span>
+          <div className="bg-almox-papel-2 p-3 border border-almox-tinta flex flex-wrap items-center justify-between gap-3 print:hidden font-mono text-xs">
+            <div className="flex items-center gap-2 text-almox-tinta">
+              <span className="uppercase text-[11px] font-bold">Sem saída há mais de:</span>
               <select
                 value={staleThresholdDays}
                 onChange={(e) => setStaleThresholdDays(Number(e.target.value))}
-                className="py-1.5 px-3 bg-purple-50 border border-purple-200 rounded-lg text-xs font-bold text-purple-900 focus:outline-none"
+                className="h-8 px-2.5 bg-almox-papel border border-almox-linha font-bold text-xs text-almox-tinta focus:border-almox-tinta focus:outline-none"
               >
                 <option value={30}>30 dias (1 mês)</option>
                 <option value={60}>60 dias (2 meses)</option>
@@ -597,71 +546,71 @@ export const ReportsPage: React.FC = () => {
                 variant="outline"
                 size="sm"
                 onClick={() => exportStaleToExcel(staleData, staleThresholdDays)}
-                icon={FileSpreadsheet}
+                icon="excel"
               >
-                Exportar Excel
+                EXPORTAR EXCEL
               </Button>
               <Button
                 variant="secondary"
                 size="sm"
                 onClick={() => window.print()}
-                icon={Printer}
+                icon="print"
               >
-                Imprimir
+                IMPRIMIR
               </Button>
             </div>
           </div>
 
           {/* Tabela de Itens Parados */}
-          <div className="bg-white rounded-2xl shadow-sige border border-gray-200 overflow-hidden">
+          <div className="bg-almox-papel-2 border border-almox-tinta overflow-hidden shadow-card">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead className="bg-gray-50 border-b border-gray-200 text-gray-600 font-bold uppercase tracking-wider">
+              <table className="w-full text-left text-xs border-collapse font-mono">
+                <thead className="bg-almox-papel border-b-2 border-almox-tinta text-almox-tinta font-bold uppercase text-[11px]">
                   <tr>
-                    <th className="py-3 px-4">Código</th>
-                    <th className="py-3 px-4">Material</th>
-                    <th className="py-3 px-4">Categoria</th>
-                    <th className="py-3 px-4 text-right">Saldo Parado</th>
-                    <th className="py-3 px-4 text-right">Custo Unitário</th>
-                    <th className="py-3 px-4 text-right">Capital Imobilizado</th>
-                    <th className="py-3 px-4 text-center">Última Saída</th>
-                    <th className="py-3 px-4 text-center">Dias sem Giro</th>
+                    <th className="py-2.5 px-3">CÓDIGO</th>
+                    <th className="py-2.5 px-4 font-sans font-semibold">MATERIAL</th>
+                    <th className="py-2.5 px-3">CATEGORIA</th>
+                    <th className="py-2.5 px-4 text-right">SALDO PARADO</th>
+                    <th className="py-2.5 px-4 text-right">CUSTO UNITÁRIO</th>
+                    <th className="py-2.5 px-4 text-right">CAPITAL IMOBILIZADO</th>
+                    <th className="py-2.5 px-4 text-center">ÚLTIMA SAÍDA</th>
+                    <th className="py-2.5 px-3 text-center">DIAS SEM GIRO</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
+                <tbody className="divide-y divide-almox-linha">
                   {staleData.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="py-12 text-center text-gray-400">
+                      <td colSpan={8} className="py-12 text-center text-almox-aco font-sans">
                         Excelente! Não há materiais parados há mais de {staleThresholdDays} dias.
                       </td>
                     </tr>
                   ) : (
                     staleData.map((item) => (
-                      <tr key={item.material.id} className="hover:bg-red-50/20 transition-colors">
-                        <td className="py-2.5 px-4 font-mono font-bold text-gray-700">
+                      <tr key={item.material.id} className="hover:bg-almox-papel transition-colors">
+                        <td className="py-2 px-3 font-bold text-almox-tinta">
                           {item.material.code}
                         </td>
-                        <td className="py-2.5 px-4 font-semibold text-gray-900">
+                        <td className="py-2 px-4 font-sans font-semibold text-almox-tinta">
                           {item.material.name}
                         </td>
-                        <td className="py-2.5 px-4 text-gray-500">
+                        <td className="py-2 px-3 text-almox-aco uppercase text-[10px]">
                           {item.material.category}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-bold text-gray-800">
+                        <td className="py-2 px-4 text-right font-bold text-almox-tinta tabular-nums">
                           {formatNumber(item.currentStock)} {item.material.unit}
                         </td>
-                        <td className="py-2.5 px-4 text-right text-gray-600">
+                        <td className="py-2 px-4 text-right text-almox-aco tabular-nums">
                           {formatCurrency(item.material.unitCost)}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-bold text-red-700">
+                        <td className="py-2 px-4 text-right font-bold text-almox-status-critico tabular-nums">
                           {formatCurrency(item.immobilizedValue)}
                         </td>
-                        <td className="py-2.5 px-4 text-center text-gray-500">
+                        <td className="py-2 px-4 text-center text-almox-aco">
                           {item.lastExitDate ? formatDate(item.lastExitDate) : 'Nunca teve saída'}
                         </td>
-                        <td className="py-2.5 px-4 text-center">
-                          <Badge variant="danger" size="sm">
-                            {item.daysWithoutExit >= 999 ? 'Sem saída' : `${item.daysWithoutExit} dias`}
+                        <td className="py-2 px-3 text-center">
+                          <Badge variant="danger" size="xs">
+                            {item.daysWithoutExit >= 999 ? 'SEM SAÍDA' : `${item.daysWithoutExit} DIAS`}
                           </Badge>
                         </td>
                       </tr>
@@ -680,33 +629,32 @@ export const ReportsPage: React.FC = () => {
       {activeTab === 'movimentacoes' && (
         <div className="space-y-4">
           {/* Filtros de Intervalo de Datas */}
-          <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sige flex flex-wrap items-center justify-between gap-3 print:hidden">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-2 text-xs">
-                <Calendar size={15} className="text-purple-600" />
-                <span className="font-semibold text-gray-700">De:</span>
+          <div className="bg-almox-papel-2 p-3 border border-almox-tinta flex flex-wrap items-center justify-between gap-3 print:hidden font-mono text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5 bg-almox-papel px-2.5 h-8 border border-almox-linha">
+                <span className="text-almox-aco uppercase font-bold text-[10px]">DE:</span>
                 <input
                   type="date"
                   value={periodStart}
                   onChange={(e) => setPeriodStart(e.target.value)}
-                  className="py-1.5 px-2.5 bg-gray-50 border border-gray-200 rounded-lg text-xs font-semibold focus:outline-none"
+                  className="bg-transparent font-bold text-xs text-almox-tinta focus:outline-none"
                 />
               </div>
 
-              <div className="flex items-center gap-2 text-xs">
-                <span className="font-semibold text-gray-700">Até:</span>
+              <div className="flex items-center gap-1.5 bg-almox-papel px-2.5 h-8 border border-almox-linha">
+                <span className="text-almox-aco uppercase font-bold text-[10px]">ATÉ:</span>
                 <input
                   type="date"
                   value={periodEnd}
                   onChange={(e) => setPeriodEnd(e.target.value)}
-                  className="py-1.5 px-2.5 bg-gray-50 border border-gray-200 rounded-lg text-xs font-semibold focus:outline-none"
+                  className="bg-transparent font-bold text-xs text-almox-tinta focus:outline-none"
                 />
               </div>
 
               <select
                 value={periodType}
                 onChange={(e) => setPeriodType(e.target.value as 'ALL' | 'IN' | 'OUT')}
-                className="py-1.5 px-3 bg-gray-50 border border-gray-200 rounded-lg text-xs font-semibold focus:outline-none"
+                className="h-8 px-2.5 bg-almox-papel border border-almox-linha text-xs uppercase font-bold text-almox-tinta focus:border-almox-tinta focus:outline-none"
               >
                 <option value="ALL">Todas as Movimentações</option>
                 <option value="IN">Apenas Entradas</option>
@@ -719,79 +667,79 @@ export const ReportsPage: React.FC = () => {
                 variant="outline"
                 size="sm"
                 onClick={() => exportPeriodMovementsToExcel(periodFilteredMovements, materialsMap)}
-                icon={FileSpreadsheet}
+                icon="excel"
               >
-                Exportar Excel
+                EXPORTAR EXCEL
               </Button>
               <Button
                 variant="secondary"
                 size="sm"
                 onClick={() => window.print()}
-                icon={Printer}
+                icon="print"
               >
-                Imprimir
+                IMPRIMIR
               </Button>
             </div>
           </div>
 
           {/* Cards de Métricas do Período */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <div className="bg-white p-4 rounded-xl border border-emerald-200 bg-emerald-50/20 shadow-sm">
-              <div className="flex items-center gap-2 text-emerald-800 text-xs font-bold uppercase">
-                <ArrowDownLeft size={16} /> Entradas no Período
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 font-mono">
+            <div className="bg-almox-papel-2 p-4 border border-almox-status-ok">
+              <div className="flex items-center gap-1.5 text-almox-status-ok text-xs font-bold uppercase">
+                <Icon name="arrow-down" size={14} /> ENTRADAS NO PERÍODO
               </div>
-              <p className="text-xl font-black text-emerald-700 font-display mt-2">
+              <p className="text-xl font-black text-almox-status-ok mt-2 tabular-nums">
                 {formatCurrency(periodStats.totalInValue)}
               </p>
-              <p className="text-xs text-gray-500 mt-1">
-                Volume: <strong>{formatNumber(periodStats.totalInQty)}</strong> un/kg
+              <p className="text-[11px] text-almox-aco mt-1">
+                VOLUME: <strong>{formatNumber(periodStats.totalInQty)}</strong> UN/KG
               </p>
             </div>
 
-            <div className="bg-white p-4 rounded-xl border border-amber-200 bg-amber-50/20 shadow-sm">
-              <div className="flex items-center gap-2 text-amber-800 text-xs font-bold uppercase">
-                <ArrowUpRight size={16} /> Saídas no Período
+            <div className="bg-almox-papel-2 p-4 border border-almox-saida">
+              <div className="flex items-center gap-1.5 text-almox-saida text-xs font-bold uppercase">
+                <Icon name="arrow-up" size={14} /> SAÍDAS NO PERÍODO
               </div>
-              <p className="text-xl font-black text-amber-700 font-display mt-2">
+              <p className="text-xl font-black text-almox-saida mt-2 tabular-nums">
                 {formatCurrency(periodStats.totalOutValue)}
               </p>
-              <p className="text-xs text-gray-500 mt-1">
-                Volume: <strong>{formatNumber(periodStats.totalOutQty)}</strong> un/kg
+              <p className="text-[11px] text-almox-aco mt-1">
+                VOLUME: <strong>{formatNumber(periodStats.totalOutQty)}</strong> UN/KG
               </p>
             </div>
 
-            <div className="bg-white p-4 rounded-xl border border-purple-200 bg-purple-50/20 shadow-sm col-span-2 sm:col-span-1">
-              <div className="flex items-center gap-2 text-purple-900 text-xs font-bold uppercase">
-                <DollarSign size={16} /> Saldo Líquido do Período
+            <div className="bg-almox-papel-2 p-4 border border-almox-tinta col-span-2 sm:col-span-1">
+              <div className="flex items-center gap-1.5 text-almox-tinta text-xs font-bold uppercase">
+                SALDO LÍQUIDO DO PERÍODO
               </div>
-              <p className={`text-xl font-black font-display mt-2 ${periodStats.netValue >= 0 ? 'text-purple-900' : 'text-red-700'}`}>
+              <p className={`text-xl font-black mt-2 tabular-nums ${periodStats.netValue >= 0 ? 'text-almox-status-ok' : 'text-almox-status-critico'}`}>
                 {formatCurrency(periodStats.netValue)}
               </p>
-              <p className="text-xs text-gray-500 mt-1">
-                Variação: <strong>{formatNumber(periodStats.netQuantity)}</strong>
+              <p className="text-[11px] text-almox-aco mt-1">
+                VARIAÇÃO: <strong>{formatNumber(periodStats.netQuantity)}</strong>
               </p>
             </div>
           </div>
 
           {/* Tabela de Movimentações */}
-          <div className="bg-white rounded-2xl shadow-sige border border-gray-200 overflow-hidden">
+          <div className="bg-almox-papel-2 border border-almox-tinta overflow-hidden shadow-card">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead className="bg-gray-50 border-b border-gray-200 text-gray-600 font-bold uppercase tracking-wider">
+              <table className="w-full text-left text-xs border-collapse font-mono">
+                <thead className="bg-almox-papel border-b-2 border-almox-tinta text-almox-tinta font-bold uppercase text-[11px]">
                   <tr>
-                    <th className="py-3 px-4">Data</th>
-                    <th className="py-3 px-3 text-center">Tipo</th>
-                    <th className="py-3 px-4">Documento</th>
-                    <th className="py-3 px-4">Material</th>
-                    <th className="py-3 px-4 text-right">Quantidade</th>
-                    <th className="py-3 px-4">Contraparte</th>
-                    <th className="py-3 px-4">Responsável</th>
+                    <th className="py-2.5 px-3">DATA</th>
+                    <th className="py-2.5 px-3 text-center">TIPO</th>
+                    <th className="py-2.5 px-3">DOCUMENTO</th>
+                    <th className="py-2.5 px-4 font-sans font-semibold">MATERIAL</th>
+                    <th className="py-2.5 px-4 text-right">QUANTIDADE</th>
+                    <th className="py-2.5 px-4 font-sans font-semibold">CONTRAPARTE</th>
+                    <th className="py-2.5 px-4 font-sans font-semibold">RESPONSÁVEL</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
+                <tbody className="divide-y divide-almox-linha">
                   {periodFilteredMovements.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-12 text-center text-gray-400">
+                      <td colSpan={7} className="py-12 text-center text-almox-aco font-sans">
                         Nenhuma movimentação registrada no intervalo selecionado.
                       </td>
                     </tr>
@@ -801,38 +749,33 @@ export const ReportsPage: React.FC = () => {
                       const isEntry = mov.type === 'IN';
 
                       return (
-                        <tr key={mov.id} className="hover:bg-purple-50/20 transition-colors">
-                          <td className="py-2.5 px-4 text-gray-600 whitespace-nowrap">
+                        <tr key={mov.id} className="hover:bg-almox-papel transition-colors">
+                          <td className="py-2 px-3 text-almox-aco whitespace-nowrap tabular-nums">
                             {formatDate(mov.date)}
                           </td>
-                          <td className="py-2.5 px-3 text-center">
-                            <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold text-[10px] uppercase ${
-                                isEntry
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : 'bg-amber-100 text-amber-800'
-                              }`}
-                            >
-                              {isEntry ? <ArrowDownLeft size={12} /> : <ArrowUpRight size={12} />}
-                              {isEntry ? 'Entrada' : 'Saída'}
-                            </span>
+                          <td className="py-2 px-3 text-center">
+                            {isEntry ? (
+                              <Badge variant="success" size="xs">+ ENTRADA</Badge>
+                            ) : (
+                              <Badge variant="saida" size="xs">- SAÍDA</Badge>
+                            )}
                           </td>
-                          <td className="py-2.5 px-4 font-mono font-bold text-gray-700">
+                          <td className="py-2 px-3 font-bold text-almox-tinta">
                             {mov.document}
                           </td>
-                          <td className="py-2.5 px-4">
-                            <span className="font-semibold text-gray-900 block">{mat?.name || 'Material'}</span>
-                            <span className="font-mono text-[10px] text-gray-400">{mat?.code}</span>
+                          <td className="py-2 px-4 font-sans">
+                            <span className="font-semibold text-almox-tinta block">{mat?.name || 'Material'}</span>
+                            <span className="font-mono text-[10px] text-almox-aco">[{mat?.code}]</span>
                           </td>
-                          <td className="py-2.5 px-4 text-right font-bold tabular-nums">
-                            <span className={isEntry ? 'text-emerald-700' : 'text-amber-700'}>
+                          <td className="py-2 px-4 text-right font-bold tabular-nums">
+                            <span className={isEntry ? 'text-almox-status-ok' : 'text-almox-saida'}>
                               {isEntry ? '+' : '-'}{formatNumber(mov.quantity)} {mat?.unit}
                             </span>
                           </td>
-                          <td className="py-2.5 px-4 text-gray-600">
+                          <td className="py-2 px-4 text-almox-tinta font-sans">
                             {mov.counterparty}
                           </td>
-                          <td className="py-2.5 px-4 text-gray-500">
+                          <td className="py-2 px-4 text-almox-aco font-sans">
                             {mov.responsible}
                           </td>
                         </tr>

@@ -6,12 +6,7 @@ import { Modal } from './Modal';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { ConfirmDialog } from './ConfirmDialog';
-import {
-  Search,
-  Printer,
-  Trash2,
-  Filter,
-} from 'lucide-react';
+import { Icon } from './Icon';
 
 interface AuditTrailModalProps {
   isOpen: boolean;
@@ -62,39 +57,38 @@ export const AuditTrailModal: React.FC<AuditTrailModalProps> = ({ isOpen, onClos
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Trilha de Auditoria do Sistema"
-      subtitle="Registro cronológico e imutável de todas as ações de estoque e compras"
+      title="TRILHA DE AUDITORIA DO ALMOXARIFADO"
+      subtitle="REGISTRO CRONOLÓGICO E IMUTÁVEL DE AÇÕES DE ESTOQUE E COMPRAS"
       maxWidth="4xl"
     >
-      <div className="space-y-4">
+      <div className="space-y-4 font-mono text-xs">
         {/* Barra de Filtros e Ações */}
-        <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-gray-50 rounded-xl border border-gray-200">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-almox-papel border border-almox-tinta">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-[200px]">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
+              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-almox-aco pointer-events-none">
+                <Icon name="search" size={14} />
+              </span>
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Buscar por descrição, responsável ou ação..."
-                className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-600"
+                placeholder="Buscar descrição, responsável..."
+                className="w-full h-8 pl-8 pr-3 text-xs bg-almox-papel-2 border border-almox-linha text-almox-tinta focus:border-almox-tinta focus:outline-none"
               />
             </div>
 
-            <div className="flex items-center gap-1.5 text-xs text-gray-600">
-              <Filter size={14} />
-              <select
-                value={entityFilter}
-                onChange={(e) => setEntityFilter(e.target.value as 'TODAS' | AuditEntry['entity'])}
-                className="py-1.5 px-2.5 bg-white border border-gray-200 rounded-lg text-xs font-semibold focus:outline-none"
-              >
-                <option value="TODAS">Todas as Entidades</option>
-                <option value="MATERIAL">Materiais</option>
-                <option value="MOVIMENTACAO">Movimentações</option>
-                <option value="SOLICITACAO">Solicitações de Compra</option>
-                <option value="SISTEMA">Sistema</option>
-              </select>
-            </div>
+            <select
+              value={entityFilter}
+              onChange={(e) => setEntityFilter(e.target.value as 'TODAS' | AuditEntry['entity'])}
+              className="h-8 px-2.5 bg-almox-papel-2 border border-almox-linha text-xs font-bold text-almox-tinta focus:border-almox-tinta focus:outline-none uppercase"
+            >
+              <option value="TODAS">Todas as Entidades</option>
+              <option value="MATERIAL">Materiais</option>
+              <option value="MOVIMENTACAO">Movimentações</option>
+              <option value="SOLICITACAO">Solicitações de Compra</option>
+              <option value="SISTEMA">Sistema</option>
+            </select>
           </div>
 
           <div className="flex items-center gap-2">
@@ -102,63 +96,63 @@ export const AuditTrailModal: React.FC<AuditTrailModalProps> = ({ isOpen, onClos
               variant="outline"
               size="sm"
               onClick={() => window.print()}
-              icon={Printer}
+              icon="print"
             >
-              Imprimir
+              IMPRIMIR
             </Button>
             <Button
               variant="ghost"
               size="sm"
               onClick={() => setClearConfirmOpen(true)}
-              icon={Trash2}
-              className="text-red-600 hover:text-red-700 hover:bg-red-50"
+              icon="trash"
+              className="text-almox-status-critico hover:bg-red-50"
             >
-              Limpar Log
+              LIMPAR LOG
             </Button>
           </div>
         </div>
 
         {/* Tabela de Logs */}
-        <div className="border border-gray-200 rounded-xl overflow-hidden max-h-[55vh] overflow-y-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead className="bg-gray-100/80 sticky top-0 border-b border-gray-200 text-gray-600 font-bold uppercase tracking-wider">
+        <div className="border border-almox-tinta bg-almox-papel-2 overflow-hidden max-h-[55vh] overflow-y-auto">
+          <table className="w-full text-left text-xs border-collapse font-mono">
+            <thead className="bg-almox-papel sticky top-0 border-b-2 border-almox-tinta text-almox-tinta font-bold uppercase text-[10px]">
               <tr>
-                <th className="py-2.5 px-3">Data e Hora</th>
-                <th className="py-2.5 px-3 text-center">Ação</th>
-                <th className="py-2.5 px-3">Entidade</th>
-                <th className="py-2.5 px-3">Descrição</th>
-                <th className="py-2.5 px-3">Responsável</th>
-                <th className="py-2.5 px-3">Detalhes</th>
+                <th className="py-2 px-3">DATA / HORA</th>
+                <th className="py-2 px-2.5 text-center">AÇÃO</th>
+                <th className="py-2 px-3">ENTIDADE</th>
+                <th className="py-2 px-3 font-sans font-semibold">DESCRIÇÃO</th>
+                <th className="py-2 px-3 font-sans font-semibold">RESPONSÁVEL</th>
+                <th className="py-2 px-3 font-sans font-semibold">DETALHES</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 bg-white">
+            <tbody className="divide-y divide-almox-linha">
               {filteredLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-gray-400">
+                  <td colSpan={6} className="py-12 text-center text-almox-aco font-sans">
                     Nenhum registro de auditoria encontrado.
                   </td>
                 </tr>
               ) : (
                 filteredLogs.map((log) => (
-                  <tr key={log.id} className="hover:bg-purple-50/20 transition-colors">
-                    <td className="py-2 px-3 text-gray-500 whitespace-nowrap font-mono">
+                  <tr key={log.id} className="hover:bg-almox-papel transition-colors">
+                    <td className="py-2 px-3 text-almox-aco whitespace-nowrap text-[11px] tabular-nums">
                       {formatDateTime(log.timestamp)}
                     </td>
-                    <td className="py-2 px-3 text-center">
-                      <Badge variant={getActionBadgeVariant(log.action)} size="sm">
+                    <td className="py-2 px-2.5 text-center">
+                      <Badge variant={getActionBadgeVariant(log.action)} size="xs">
                         {log.action}
                       </Badge>
                     </td>
-                    <td className="py-2 px-3 font-semibold text-gray-700">
+                    <td className="py-2 px-3 font-bold text-almox-tinta text-[10px] uppercase">
                       {log.entity}
                     </td>
-                    <td className="py-2 px-3 text-gray-900 font-medium">
+                    <td className="py-2 px-3 text-almox-tinta font-sans text-xs">
                       {log.description}
                     </td>
-                    <td className="py-2 px-3 text-purple-900 font-semibold whitespace-nowrap">
+                    <td className="py-2 px-3 text-almox-aco font-sans text-xs">
                       {log.responsible}
                     </td>
-                    <td className="py-2 px-3 text-gray-500 text-[11px] max-w-xs truncate" title={log.details}>
+                    <td className="py-2 px-3 text-[11px] text-almox-aco font-mono truncate max-w-xs" title={log.details}>
                       {log.details || '—'}
                     </td>
                   </tr>
@@ -167,29 +161,22 @@ export const AuditTrailModal: React.FC<AuditTrailModalProps> = ({ isOpen, onClos
             </tbody>
           </table>
         </div>
-
-        <div className="flex items-center justify-between text-xs text-gray-500 pt-2 border-t border-gray-100">
-          <span>
-            Total de registros: <strong>{filteredLogs.length}</strong> de {auditLogs.length}
-          </span>
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Fechar
-          </Button>
-        </div>
       </div>
 
-      <ConfirmDialog
-        isOpen={clearConfirmOpen}
-        title="Limpar Trilha de Auditoria"
-        message="Deseja realmente esvaziar todos os registros históricos de auditoria? Esta ação não pode ser desfeita."
-        confirmLabel="Sim, Limpar Log"
-        isDestructive={true}
-        onConfirm={() => {
-          clearAuditLogs();
-          setClearConfirmOpen(false);
-        }}
-        onCancel={() => setClearConfirmOpen(false)}
-      />
+      {clearConfirmOpen && (
+        <ConfirmDialog
+          isOpen={clearConfirmOpen}
+          title="Limpar Trilha de Auditoria"
+          message="Tem certeza que deseja apagar os registros cronológicos de auditoria? Esta ação não pode ser desfeita."
+          confirmLabel="Limpar Trilha"
+          isDestructive={true}
+          onConfirm={() => {
+            clearAuditLogs();
+            setClearConfirmOpen(false);
+          }}
+          onCancel={() => setClearConfirmOpen(false)}
+        />
+      )}
     </Modal>
   );
 };
