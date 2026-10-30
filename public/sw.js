@@ -1,4 +1,4 @@
-const CACHE_NAME = 'estoquelite-cache-v1';
+const CACHE_NAME = 'almox-cache-v1';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',

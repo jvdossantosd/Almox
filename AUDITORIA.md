@@ -197,3 +197,30 @@ Todas as 7 telas do sistema foram renderizadas e capturadas nas 3 resoluções d
 - **Itens Corrigidos e Validados:** **15 itens (100%)**.
 - **Itens Pendentes ou Não Realizados:** **0 itens**.
 - **Evoluções de Produto Realizadas (3a a 3f):** **6 de 6 concluídas integralmente**.
+
+---
+
+## 8. Redesign Visual Almox & Identidade Original (Fases 1 a 5)
+
+Em 30 de outubro de 2026, foi realizada uma reformulação visual completa e de direção de arte para afastar o sistema de qualquer herança visual do ERP SIGE Lite e de clichês estéticos de inteligência artificial (gradientes roxo/azul, glassmorphism, cantos excessivamente arredondados e sombras suaves descontextualizadas).
+
+### 8.1. Diretrizes de Originalidade e Conceito "Almoxarifado"
+1. **Nome do Sistema:** Renomeado de "EstoqueLite" para **Almox** (customizável pelo usuário na tela de Configurações).
+2. **Tokens Visuais & Paleta de Alto Contraste:**
+   - **Tema Dia:** `papel` (`#F1EEE6`), `papel-2` (`#FBFAF6`), `tinta` (`#181714`), `aço` (`#66645C`), `linha` (`#D8D3C6`), `sinal` (`#FFD21F`).
+   - **Tema Noite:** Superfícies escuras `#141311` e `#1E1D1A` com linhas `#34322C` e contraste rigorosamente aferido para WCAG AA.
+   - **Status:** `OK` (`#2F7D4F`), `Baixo` (`#E08A00`), `Crítico` (`#D13B2E`) e `Zerado` com padrão de advertência industrial (listras diagonais pretas e amarelas).
+3. **Tipografia Técnica Offline (@fontsource):**
+   - Rótulos e Títulos: **IBM Plex Sans Condensed 600** em caixa alta.
+   - Textos de Interface: **IBM Plex Sans**.
+   - Códigos, Números e Valores: **IBM Plex Mono** com `tabular-nums` alinhados à direita.
+4. **Componentes de Assinatura Exclusivos:**
+   - `ShelfTag`: Etiqueta física de prateleira com chanfro de corte, furo passante de arame, código de barras e régua `Gauge` de 10 células.
+   - `Stamp`: Carimbo mecânico com carimbo em ângulo e borda pontilhada dupla.
+   - `PurchaseTrack`: Esteira de processo com 5 estações técnicas (`Rascunho` $\to$ `Enviada` $\to$ `Aprovada` $\to$ `Comprada` $\to$ `Recebida`).
+   - `KardexCard`: Ficha pautada de fichário com furos marginais e diagramação A4.
+   - Botões com efeito tátil chanfrado de 4px, borda de 1px e sombra dura projetada.
+5. **Garantia de Regras de Negócio e Dados:**
+   - Nenhuma lógica contábil, store Zustand, chave de `localStorage` ou rota foi alterada.
+   - **39/39 testes automatizados permaneceram verdes**.
+   - Todas as 21 capturas de tela (7 telas $\times$ 3 resoluções) e 2 PDFs de impressão foram regerados e arquivados em `docs/screenshots/`.

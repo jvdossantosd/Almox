@@ -165,7 +165,7 @@ export function toInputDateFormat(dateInput?: string | Date): string {
 export function formatPurchaseSummaryForCopy(
   purchase: PurchaseRequest,
   materialsMap: Map<string, Material>,
-  companyName: string = 'EstoqueLite'
+  companyName: string = 'Almox'
 ): string {
   const lines: string[] = [];
   lines.push(`*📋 SOLICITAÇÃO DE COMPRA: ${purchase.number}*`);

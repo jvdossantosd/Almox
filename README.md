@@ -1,172 +1,154 @@
-# EstoqueLite - Sistema Web de Controle de Estoque de Materiais (v2.0)
+# Almox - Sistema Web de Controle de Estoque de Materiais
 
-Software web profissional para **Controle de Estoque de Materiais**, 100% em português do Brasil, com interface moderna inspirada na estrutura visual e produtiva do ERP SIGE Lite.
-
-Projetado com arquitetura **offline-first & PWA**: opera 100% no cliente sem dependência obrigatória de servidor remoto, persistindo dados com integridade no navegador (`localStorage` com Zustand) e exportando/importando dados via backup JSON e planilhas Excel (.xlsx).
+Software web profissional para **Controle de Estoque e Almoxarifado de Materiais**, 100% em português do Brasil, construído com arquitetura **offline-first & PWA** (React + TypeScript + Vite + TailwindCSS + Zustand). Opera inteiramente no cliente sem dependência de servidores externos, persistindo dados localmente via `localStorage` e oferecendo suporte a exportação/importação via planilhas Excel (.xlsx) e arquivos JSON.
 
 ---
 
-## 🎨 Identidade Visual e Experiência do Usuário
+## 🎨 Identidade Visual e Direção de Arte: "Almoxarifado"
 
-- **Barra lateral de ícones:** fixa à esquerda, expande suavemente no hover exibindo os rótulos de navegação. No mobile/tablet, converte-se em menu acessível e gaveta lateral.
-- **Faixa superior corporativa roxa (`#5B21B6`):** nome do sistema, barra de pesquisa global instantânea (`Ctrl+K`), indicadores de status em tempo real (*"Salvo automaticamente"*, indicador dinâmico *Online/Offline*) e atalhos rápidos.
-- **Barra de atalhos operacionais (`#3B1F6E`):** 5 botões de acesso ágil em qualquer tela:
-  1. **Nova Entrada:** abre modal ágil de lançamento com preview em tempo real.
-  2. **Nova Saída:** validação de saldo com bloqueio de estoque negativo.
-  3. **Materiais:** navega para a Planilha de Estoque geral.
-  4. **Solicitar Compra:** inicia nova solicitação oficial com sugestões automáticas.
-  5. **Reposição:** contador dinâmico de itens em criticidade com score de urgência.
-- **Design Tokens & Acessibilidade:**
-  - Tipografia contábil com suporte universal a `tabular-nums` e `font-mono`.
-  - Conformidade com `@media (prefers-reduced-motion)`.
-  - Feedback interativo com toasts reversíveis (**Desfazer / Undo**).
+A identidade visual do **Almox** foi concebida a partir do conceito de um galpão industrial real e fichário contábil clássico: direta, técnica, de alto contraste e com forte personalidade táctil.
+
+### 1. Elementos Centrais de Identidade
+- **Tipografia Técnica Offline (`@fontsource`):**
+  - **Títulos e Rótulos:** `IBM Plex Sans Condensed 600` em caixa alta com espaçamento calibrado, gerando presença no estilo cartaz industrial.
+  - **Texto Corrente:** `IBM Plex Sans` para máxima legibilidade e clareza de instruções.
+  - **Números e Códigos:** `IBM Plex Mono` com alinhamento tabular (`tabular-nums`) e alinhamento à direita em tabelas e KPIs.
+- **Paleta de Cores e Tokens CSS (Conformidade WCAG AA):**
+  - **Tema Dia (Padrão):** Fundo `papel` (`#F1EEE6`), superfícies `papel-2` (`#FBFAF6`), texto e traços estruturais `tinta` (`#181714`), texto secundário `aço` (`#66645C`), divisores `linha` (`#D8D3C6`), marca e ações de destaque `sinal` (`#FFD21F`).
+  - **Tema Noite (Alternável):** Fundo `#141311`, superfícies `#1E1D1A`, texto `#F1EEE6`, divisores `#34322C`, acentos calibrados para alto contraste.
+  - **Status de Estoque:** `OK` (`#2F7D4F`), `Baixo` (`#E08A00`), `Crítico` (`#D13B2E`) e `Zerado` com textura de listras diagonais amarelas e pretas (estilo fita zebrada de isolamento industrial).
+  - **Fluxo Contábil:** Entradas (`#2F7D4F`) e Saídas (`#3F5E8C`).
+- **Linguagem Formal e Componentes de Assinatura:**
+  - `ShelfTag`: Cartão estilo etiqueta de prateleira física com chanfro angular recortado, furo passante de arame, código de barras SVG e régua de nível graduada (`Gauge`) de 10 células.
+  - `Stamp`: Carimbo mecânico com borda dupla pontilhada e rotação sutil (-3° a +2°), para homologação de status (`APROVADA`, `RECEBIDA`, `CANCELADA`, `URGENTE`).
+  - `PurchaseTrack`: Esteira horizontal de 5 estações conectadas por duto técnico com indicadores visuais de progresso (`Rascunho` $\to$ `Enviada` $\to$ `Aprovada` $\to$ `Comprada` $\to$ `Recebida`).
+  - `KardexCard`: Ficha física de movimentação inspirada em papel pautado de livro-razão com furos de encadernação à esquerda e layout de impressão A4 perfeito.
+  - Botões táteis com chanfro de 4px, borda sólida de 1px e sombra rígida projetada (`[3px_3px_0_var(--almox-tinta)]`).
+  - Ícones padronizados em traço negrito via `@phosphor-icons/react`.
 
 ---
 
-## 📐 Regras de Negócio e Fórmulas Matemáticas
+## 📸 Evidências Visuais e Responsividade
 
-### 1. Fonte Única da Verdade para o Saldo (Derivação Contábil)
-O saldo **nunca** é digitado ou editado manualmente no cadastro:
+O sistema foi rigorosamente validado e fotografado em **3 resoluções de tela** (Desktop 1280px, Tablet 768px e Mobile 375px), além de exportação em PDF para impressão A4:
+
+| Módulo / Tela | Desktop (1280px) | Tablet (768px) | Mobile (375px) |
+|---|:---:|:---:|:---:|
+| **Painel Geral (Dashboard)** | [1280px](docs/screenshots/dashboard_1280.png) | [768px](docs/screenshots/dashboard_768.png) | [375px](docs/screenshots/dashboard_375.png) |
+| **Planilha de Estoque** | [1280px](docs/screenshots/estoque_1280.png) | [768px](docs/screenshots/estoque_768.png) | [375px](docs/screenshots/estoque_375.png) |
+| **Movimentações & Ficha Kardex** | [1280px](docs/screenshots/movimentacoes_1280.png) | [768px](docs/screenshots/movimentacoes_768.png) | [375px](docs/screenshots/movimentacoes_375.png) |
+| **Reposição Física (Prateleiras)** | [1280px](docs/screenshots/reposicao_1280.png) | [768px](docs/screenshots/reposicao_768.png) | [375px](docs/screenshots/reposicao_375.png) |
+| **Solicitações de Compra** | [1280px](docs/screenshots/compras_1280.png) | [768px](docs/screenshots/compras_768.png) | [375px](docs/screenshots/compras_375.png) |
+| **Relatórios Executivos & Curva ABC** | [1280px](docs/screenshots/relatorios_1280.png) | [768px](docs/screenshots/relatorios_768.png) | [375px](docs/screenshots/relatorios_375.png) |
+| **Configurações & Auditoria** | [1280px](docs/screenshots/configuracoes_1280.png) | [768px](docs/screenshots/configuracoes_768.png) | [375px](docs/screenshots/configuracoes_375.png) |
+
+### 🖨️ Documentos de Impressão A4 Oficiais:
+- **Ficha Kardex Oficial:** [docs/screenshots/ficha_kardex_print.pdf](docs/screenshots/ficha_kardex_print.pdf)
+- **Solicitação de Compra Oficial:** [docs/screenshots/solicitacao_compra_print.pdf](docs/screenshots/solicitacao_compra_print.pdf)
+
+---
+
+## 📐 Regras de Negócio e Cálculos Contábeis
+
+### 1. Saldo Contábil Derivado (Fonte Única da Verdade)
+O saldo **nunca** é digitado ou armazenado manualmente:
 $$\text{Saldo Atual} = \text{Estoque Inicial} + \sum \text{Entradas} - \sum \text{Saídas}$$
-- Total de Entradas: soma de movimentações do tipo `IN`.
-- Total de Saídas: soma de movimentações do tipo `OUT`.
+- Total de Entradas: soma dos lançamentos do tipo `IN` (ou ajustes positivos de inventário).
+- Total de Saídas: soma dos lançamentos do tipo `OUT` (ou ajustes negativos de inventário).
+- Performance: agregação calculada em tempo linear $O(M + N)$ com benchmark de **33 ms** para 2.000 materiais e 20.000 movimentações.
 
-### 2. Classificação de Status de Risco ($r = \frac{\text{Saldo Atual}}{\text{Estoque Mínimo}}$)
-- **Sem controle:** Estoque Mínimo $= 0 \implies \text{Status OK}$
+### 2. Classificação de Criticidade de Estoque ($r = \frac{\text{Saldo Atual}}{\text{Estoque Mínimo}}$)
+- **Sem Alerta:** Estoque Mínimo $= 0 \implies \text{Status OK}$
 - **Zerado:** $\text{Saldo} \le 0$
-- **Crítico:** $r \le 0,5$ (saldo menor ou igual a 50% do mínimo)
-- **Baixo:** $0,5 < r \le 1,0$ (saldo menor ou igual ao mínimo)
-- **OK:** $r > 1,0$
+- **Crítico:** $r \le 0,5$ (saldo em até 50% do mínimo recomendado)
+- **Baixo:** $0,5 < r \le 1,0$ (saldo entre 51% e 100% do mínimo)
+- **OK:** $r > 1,0$ (estoque seguro)
 
-### 3. Reposição Inteligente e Análise de Consumo
-- **Consumo Médio Histórico:** Calculado nas janelas móveis de 30, 60 e 90 dias, desconsiderando ajustes de balanço e entradas:
-  $$\text{Taxa de Consumo Diário} = \frac{\text{Saídas Reais do Período}}{\text{Dias do Período}}$$
-- **Dias de Cobertura:** Projeção matemática do tempo até o esgotamento do estoque:
-  $$\text{Dias de Cobertura} = \frac{\text{Saldo Atual}}{\text{Taxa Diária}}$$
-- **Score de Urgência:** Classificação automática em `Esgotado`, `Crítico < 7d`, `Atenção < 15d` e `OK`.
-- **Sugestão de Compra Parametrizável:** Sugere a quantidade necessária para cobrir a demanda pelo horizonte desejado (15, 30, 45 ou 60 dias).
+### 3. Reposição Inteligente e Análise de Demanda
+- **Consumo Médio Real:** Calculado nas janelas de 30, 60 e 90 dias com base estritamente em saídas de consumo:
+  $$\text{Consumo Diário} = \frac{\sum \text{Saídas do Período}}{\text{Dias do Período}}$$
+- **Dias de Cobertura:** Projeção direta de tempo até a ruptura do estoque:
+  $$\text{Dias de Cobertura} = \frac{\text{Saldo Atual}}{\text{Consumo Diário}}$$
+- **Score de Urgência:** `Esgotado`, `Crítico < 7d`, `Atenção < 15d` e `OK`.
+- **Sugestão de Compra Editável:**
+  $$\text{Qtd Sugerida} = \lceil \text{Mínimo} \times \text{Fator} - \text{Saldo} \rceil$$
 
-### 4. Bloqueios de Segurança
-- **Saídas Maiores que o Saldo:** Bloqueadas preventivamente com mensagem de erro clara, a menos que o parâmetro "Permitir saldo negativo" esteja habilitado nas Configurações.
-- **Exclusão de Entradas Antigas:** Bloqueada caso a remoção do lançamento cause saldo negativo em qualquer ponto da série temporal subsequente (`canDeleteMovement`).
+### 4. Travas de Segurança Operacional
+- **Bloqueio de Saldo Negativo:** Saídas superiores ao saldo em estoque são impedidas imediatamente (com opção de liberação assistida nas configurações).
+- **Proteção da Série Histórica:** A exclusão de uma entrada antiga é bloqueada caso gere saldo negativo em qualquer ponto temporal subsequente (`canDeleteMovement`).
 - **Validação de Unidades:**
-  - `un`, `cx`, `pç`: aceitam estritamente quantidades inteiras.
-  - `kg`, `m`, `L`: aceitam valores decimais com vírgula ou ponto pt-BR.
+  - `un`, `cx`, `pç`: aceitam apenas números inteiros.
+  - `kg`, `m`, `L`: aceitam valores decimais com tratamento automático do padrão brasileiro (`"1,5"` ou `"1.250,50"`).
 
 ### 5. Análise de Curva ABC (Classificação de Pareto)
-Classifica o estoque com base no valor monetário imobilizado ($\text{Saldo Atual} \times \text{Custo Unitário}$):
-- **Classe A:** Materiais de maior valor acumulado (até 80% do valor total).
-- **Classe B:** Materiais de valor intermediário (de 80% a 95% do valor total).
-- **Classe C:** Materiais de baixo valor agregado (95% a 100% do valor total).
-
-### 6. Inventário Físico e Contagem Cega
-- Interface dedicada de conferência física com cálculo automático de diferença (+ Sobra, - Falta, 0 Bateu).
-- Aplicação em lote com geração de lançamentos de `AJUSTE_BALANCO`.
-- Emissão de folha de contagem impressa para o almoxarife sem revelar o saldo do sistema.
-
-### 7. Solicitações de Compra Inteligentes
-- **Agrupamento por Fornecedor:** Agrupa materiais críticos pelo fornecedor padrão e gera pedidos segmentados em um clique.
-- **Copiar Resumo:** Formata a cotação pronta com emojis para envio rápido pelo WhatsApp ou e-mail.
-- **Recebimento Automatizado:** Ao marcar como "Recebida", o sistema oferece o lançamento automático das entradas no estoque.
+- **Classe A:** 80% do valor imobilizado acumulado.
+- **Classe B:** Próximos 15% do valor total acumulado (80% a 95%).
+- **Classe C:** Últimos 5% do valor imobilizado (95% a 100%).
 
 ---
 
 ## 🚀 Como Executar o Projeto
 
 ### Pré-requisitos
-- **Node.js LTS** (v18, v20 ou superior)
+- **Node.js LTS** (v18, v20 ou v22)
 - **NPM**
 
 ### Instalação
 ```bash
-# Clone ou entre no diretório do projeto
+# Clone ou entre no repositório
 cd "c:\Users\pesca\Documents\Software de Controle de Estoque"
 
-# Instale as dependências
+# Instale os pacotes necessários
 npm install
 ```
 
-### Executar em Desenvolvimento
+### Execução em Desenvolvimento
 ```bash
 npm run dev
 ```
-Acesse no seu navegador: `http://localhost:5173`
+Abra no navegador em: `http://localhost:5173`
 
-### Executar a Suíte de Testes Automatizados
+### Execução dos Testes Automatizados
 ```bash
 npm test
 ```
-*Executa os **39 testes automatizados** com Vitest, cobrindo o motor de cálculos, parsing decimal, fusos horários, regras de exclusão, importação/exportação de planilhas Excel, benchmark de volumetria e teste E2E do ciclo de vida completo.*
+*Executa a suíte de **39 testes automatizados** com Vitest, testando cálculos contábeis, motor de consumo, importação/exportação Excel, benchmark volumétrico e fluxo de ponta a ponta.*
 
-### Compilar para Produção (Typecheck + Bundling)
+### Compilação de Produção
 ```bash
 npm run build
 ```
-
-### Visualizar a Versão de Produção
-```bash
-npm run preview
-```
-Acesse no seu navegador: `http://localhost:4173`
+Executa a validação de tipos TypeScript (`tsc`) e o empacotamento otimizado com chunks dedicados no diretório `dist/`.
 
 ---
 
-## 📂 Estrutura de Pastas
+## 🛠️ Estrutura de Diretórios
 
 ```
-├── public/
-│   ├── icon.svg                 # Ícone corporativo do PWA
-│   ├── manifest.webmanifest     # Manifesto de instalação da aplicação web
-│   └── sw.js                    # Service Worker com cache offline Stale-While-Revalidate
-├── docs/
-│   └── screenshots/             # Capturas de tela e PDFs de impressão nas 3 resoluções
+├── public/                 # Assets públicos, manifesto PWA e Service Worker
+├── scripts/                # Scripts de automação (captura de telas Chrome Headless)
+├── docs/screenshots/       # Evidências fotográficas e PDFs de impressão
+│   └── before-redesign/    # Capturas de referência antes do redesign
 ├── src/
-│   ├── types/
-│   │   └── index.ts             # Interfaces TypeScript (Material, Movement, PurchaseRequest, AuditEntry, etc.)
-│   ├── lib/
-│   │   ├── calculations.ts      # Funções puras: saldo O(M+N), status, reposição inteligente, curva ABC, itens parados
-│   │   ├── calculations.test.ts # 35 testes unitários e benchmark de alta volumetria
-│   │   ├── excel.ts             # Exportação/importação profissional com SheetJS (.xlsx)
-│   │   ├── excel.test.ts        # 3 testes de parsing e integridade de planilhas
-│   │   ├── e2e.test.ts          # Teste ponta a ponta (E2E) do ciclo de vida completo
-│   │   ├── formatters.ts        # Formatação pt-BR: moeda (R$), datas locais (dd/mm/aaaa) e parser de vírgula
-│   │   └── utils.ts             # Utilitários de classes CSS (clsx + twMerge)
-│   ├── store/
-│   │   └── useInventoryStore.ts # Gerenciamento reativo com Zustand, persistência versionada e trilha de auditoria
 │   ├── components/
-│   │   ├── ui/                  # Biblioteca de componentes base reutilizáveis
-│   │   │   ├── Button.tsx, Card.tsx, Badge.tsx, Input.tsx, Select.tsx, Table.tsx, Tabs.tsx, EmptyState.tsx, Skeleton.tsx
-│   │   ├── common/              # Modais, Diálogos, ErrorBoundary, Busca Global (Ctrl+K) e Trilha de Auditoria
-│   │   ├── layout/              # TopHeader (com status PWA), Sidebar retrátil, Layout e Atalhos rápidos
-│   │   ├── inventory/           # Cadastro de material, movimento rápido e visão de inventário físico
-│   │   └── movements/           # Formulário de movimentação, lançamento em lote e Ficha Kardex
-│   └── pages/                   # Telas com carregamento assíncrono (React.lazy)
-│       ├── DashboardPage.tsx    # Painel executivo com KPIs e gráfico temporal dos últimos 6 meses
-│       ├── InventoryPage.tsx    # Planilha de Estoque com paginação, filtros e aba de inventário físico
-│       ├── MovementsPage.tsx    # Ficha de Movimentação em 3 abas (Lançar, Kardex e Histórico com lote)
-│       ├── PurchasePage.tsx     # Solicitação de Compra A4 com agrupamento por fornecedor e cópia para WhatsApp
-│       ├── ReplenishmentPage.tsx# Reposição com dias de cobertura e sugestões inteligentes
-│       ├── ReportsPage.tsx      # Relatórios Executivos (Posição R$, Curva ABC, Itens Parados, Extrato)
-│       └── SettingsPage.tsx     # Parâmetros de estoque, backup/restore JSON, Excel e trilha de auditoria
-├── AUDITORIA.md                 # Relatório detalhado de diagnóstico, matriz de problemas e evidências
-├── CHANGELOG.md                 # Histórico completo de versões e alterações
-└── vite.config.ts               # Configuração do Vite com code-splitting e testes
+│   │   ├── common/         # Componentes transversais (Icon, Masthead, PageHeader, etc.)
+│   │   ├── inventory/      # Livro de estoque, contagem física e prévias
+│   │   ├── movements/      # Ficha Kardex, lançamentos ágeis e histórico
+│   │   ├── purchase/       # Esteira de compras (PurchaseTrack) e formulários
+│   │   └── ui/             # Design System Almox (Button, ShelfTag, Stamp, Gauge, etc.)
+│   ├── lib/                # Motores de cálculo, formatadores pt-BR e manipulação Excel
+│   ├── pages/              # Telas lazy-loaded do sistema
+│   ├── store/              # Zustand store com persistência localStorage e auditoria
+│   ├── types/              # Definições estritas de TypeScript
+│   ├── App.tsx             # Roteador e Error Boundary
+│   ├── index.css           # Variáveis CSS dos temas Dia e Noite
+│   └── main.tsx            # Ponto de entrada com carregamento offline de fontes
+├── AUDITORIA.md            # Relatório formal de auditoria e resolução de débitos
+├── CHANGELOG.md            # Histórico de versões
+└── README.md               # Documentação técnica e operacional
 ```
 
 ---
 
-## ⚡ Performance e Capacidade Corporativa
-
-O EstoqueLite foi projetado para alta volumetria:
-- **Benchmark Real:** Processamento de **2.000 materiais $\times$ 20.000 movimentações em apenas 28,37 ms** ($O(M + N)$).
-- **Code-Splitting Inteligente:** Bibliotecas pesadas (`xlsx`, `recharts`) são carregadas sob demanda, mantendo o bundle inicial leve (~110 kB).
-- **Offline-First:** O sistema continua funcionando normalmente mesmo sem conexão com a internet, sincronizando os dados localmente.
-
----
-
-## 🖨️ Impressão e Relatórios A4
-
-Todas as emissões contam com folhas estilizadas para padrão **A4**:
-- Menus, botões, modais e seletores são ocultados automaticamente (`@media print`).
-- Cabeçalhos de tabela repetem-se nas quebras de página.
-- Áreas formais de assinatura para Solicitante, Almoxarife e Auditoria.
+## ⚖️ Licença
+Distribuído sob licença proprietária de uso interno para gestão ágil de almoxarifados e materiais.

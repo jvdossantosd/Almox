@@ -1,6 +1,58 @@
-# Changelog - EstoqueLite
+# Changelog - Almox
 
 Todas as alterações notáveis deste projeto estão documentadas neste arquivo, seguindo o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e [Semantic Versioning](https://semver.org/lang/pt-BR/).
+
+---
+
+## [3.0.0] - 2026-10-30 (Redesign Visual Almox & Identidade Original)
+
+### 🎨 Identidade Visual "Almoxarifado" & Direção de Arte
+- **Eliminação Completa da Herança Visual SIGE Lite e Padrões Genéricos de IA:**
+  - Removida a barra lateral estreita roxa, faixa superior roxa cheia e barra escura de atalhos.
+  - Eliminados gradientes roxo/azul, glassmorphism, cards brancos com sombras suaves arredondadas e ícones em círculos pastéis.
+  - Renomeado integralmente o sistema de "EstoqueLite" para **Almox** (editável nas Configurações com persistência imediata).
+- **Conceito Visual "Almoxarifado":**
+  - Estética inspirada em sinalização de galpão, etiquetas de prateleira, fichas pautadas de fichário e carimbos mecânicos.
+  - Tipografia de cartaz técnica offline via pacotes `@fontsource`:
+    - Títulos e rótulos: **IBM Plex Sans Condensed 600** em caixa alta.
+    - Texto corrente e corpo: **IBM Plex Sans**.
+    - Quantidades, códigos, datas e valores: **IBM Plex Mono** com `tabular-nums` alinhados à direita.
+  - Paleta com contraste reforçado (todas as combinações testadas para conformidade WCAG AA):
+    - **Dia:** Fundo `papel` (`#F1EEE6`), superfícies `papel-2` (`#FBFAF6`), texto/bordas `tinta` (`#181714`), secundário `aço` (`#66645C`), divisores `linha` (`#D8D3C6`), marca/CTA `sinal` (`#FFD21F`).
+    - **Noite:** Fundo `#141311`, superfícies `#1E1D1A`, texto `#F1EEE6`, linha `#34322C`.
+    - **Status:** OK `#2F7D4F`, Baixo `#E08A00`, Crítico `#D13B2E`, Zerado com listras diagonais estilo fita zebrada de isolamento.
+    - **Fluxo:** Entradas `#2F7D4F` e Saídas `#3F5E8C`.
+- **Componentes de Assinatura Exclusivos:**
+  - `ShelfTag`: Cartão estilo etiqueta de prateleira física com chanfro recortado, furo passante de arame, código de barras SVG e régua de nível `Gauge` de 10 células.
+  - `Stamp`: Carimbo mecânico com borda dupla pontilhada e rotação sutil (-3° a +2°), com estados `APROVADA`, `RECEBIDA`, `CANCELADA`, `URGENTE`.
+  - `PurchaseTrack`: Esteira horizontal industrial de 5 estações conectadas por duto técnico (`Rascunho` $\to$ `Enviada` $\to$ `Aprovada` $\to$ `Comprada` $\to$ `Recebida`).
+  - `KardexCard`: Ficha de movimentação inspirada em ficha de papel pautado com furos de fichário à esquerda e layout A4 limpo.
+  - Botões táteis com chanfro de 4px, borda preta de 1px e sombra dura projetada (`[3px_3px_0_var(--almox-tinta)]`).
+  - Ícones padronizados em traço negrito via `@phosphor-icons/react` encapsulados em `Icon.tsx`.
+
+### 📱 Navegação & Layouts
+- **Masthead Superior:** Barra assimétrica técnica com logotipo tipo stencil, relógio digital operacional em tempo real, status de conectividade (Online/Offline) e busca rápida `Ctrl+K`.
+- **Menu Operacional e Abas:** Abas industriais no topo das páginas e barra de navegação móvel táctil com 5 acessos rápidos no rodapé para telas de 375px.
+- **Painel Geral (Dashboard):**
+  - Bloco herói assimétrico "HOJE" com contadores tipográficos de alto impacto.
+  - Barra única de situação física proporcional (Zerado / Crítico / Baixo / OK).
+  - Fila de atendimento prioritária com cartões `ShelfTag` para os itens mais urgentes.
+  - Gráfico divergente de fluxo com barras de Entradas vs Saídas e linha fina de saldo líquido.
+  - Linha do tempo de movimentações recentes com carimbos visuais.
+- **Estoque & Ficha de Kardex:**
+  - Tabela estilo livro-razão contábil com borda de 4px no status, micro-régua na coluna de saldo, edição inline com linha tracejada e alternador de densidade (Confortável / Compacto).
+- **Reposição Física & Compras:**
+  - Painel "Prateleiras de Verdade" simulando vigas de aço com prateleiras de Zerados, Críticos e Baixos.
+  - Seleção em lote com barra flutuante para emissão de solicitação de compra em um clique.
+- **Relatórios & Configurações:**
+  - Curva ABC com gráfico de Pareto industrial.
+  - Gerenciamento de categorias e fornecedores com chips técnicos.
+  - Alternador de tema Dia/Noite e personalização do nome do sistema.
+
+### 🛡️ Preservação Integral de Engenharia
+- Todas as 39 regras de negócio e testes automatizados Vitest permanecem **100% verdes** (39/39 aprovados, benchmark de volumetria de 33ms mantido).
+- Zero alterações em contratos de dados, rotas, schemas do `localStorage` ou lógicas da store Zustand.
+- Suporte PWA e funcionamento 100% offline preservados com Service Worker atualizado.
 
 ---
 
