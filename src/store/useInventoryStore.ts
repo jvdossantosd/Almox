@@ -24,6 +24,11 @@ import {
   validateQuantityForUnit,
   roundPrecision,
 } from '../lib/calculations';
+import {
+  createResilientStorage,
+  validateAndSanitizeStoredState,
+  recordDiagnosticError,
+} from '../lib/storage';
 
 interface InventoryStoreState {
   materials: Material[];
@@ -122,9 +127,23 @@ export const useInventoryStore = create<InventoryStoreState>()(
       },
 
       addMaterial: (data) => {
+        const normalizedCode = data.code.trim().toUpperCase();
+        const existing = get().materials.find(
+          (m) => m.code.trim().toUpperCase() === normalizedCode
+        );
+        if (existing) {
+          get().showToast(
+            `Código "${data.code}" já cadastrado para o material "${existing.name}".`,
+            'error'
+          );
+          return '';
+        }
+
         const id = `mat-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
         const newMaterial: Material = {
           ...data,
+          code: data.code.trim(),
+          name: data.name.trim(),
           id,
           initialStock: roundPrecision(data.initialStock),
           minStock: roundPrecision(data.minStock),
@@ -147,12 +166,28 @@ export const useInventoryStore = create<InventoryStoreState>()(
       },
 
       updateMaterial: (id, updates) => {
+        if (updates.code) {
+          const normalizedCode = updates.code.trim().toUpperCase();
+          const existing = get().materials.find(
+            (m) => m.id !== id && m.code.trim().toUpperCase() === normalizedCode
+          );
+          if (existing) {
+            get().showToast(
+              `Código "${updates.code}" já está em uso pelo material "${existing.name}".`,
+              'error'
+            );
+            return;
+          }
+        }
+
         set((state) => ({
           materials: state.materials.map((m) =>
             m.id === id
               ? {
                   ...m,
                   ...updates,
+                  code: updates.code ? updates.code.trim() : m.code,
+                  name: updates.name ? updates.name.trim() : m.name,
                   minStock: updates.minStock !== undefined ? roundPrecision(updates.minStock) : m.minStock,
                   unitCost: updates.unitCost !== undefined ? roundPrecision(updates.unitCost, 2) : m.unitCost,
                 }
@@ -372,6 +407,11 @@ export const useInventoryStore = create<InventoryStoreState>()(
       },
 
       addInventoryAdjustment: (materialId, realCount, responsible, document = 'BALANCO', notes, date) => {
+        if (realCount < 0 || isNaN(realCount)) {
+          get().showToast('A contagem física real não pode ser negativa.', 'error');
+          return { success: false, message: 'Contagem não pode ser negativa.' };
+        }
+
         const { materials, movements } = get();
         const material = materials.find((m) => m.id === materialId);
         if (!material) {
@@ -435,16 +475,17 @@ export const useInventoryStore = create<InventoryStoreState>()(
       },
 
       addPurchaseRequest: (data) => {
-        const { purchases } = get();
-        // Gerar próximo número sequencial: SC-0001, SC-0002...
+        const { purchases, settings } = get();
+        // Gerar próximo número sequencial estritamente crescente sem reutilizar excluídos
         const numbers = purchases
           .map((p) => {
             const match = p.number.match(/SC-(\d+)/);
             return match ? parseInt(match[1], 10) : 0;
           })
           .filter((n) => !isNaN(n));
-        const maxNumber = numbers.length > 0 ? Math.max(...numbers) : 0;
-        const nextNumber = `SC-${String(maxNumber + 1).padStart(4, '0')}`;
+        const maxNumber = Math.max(settings.lastPurchaseSequenceNumber || 0, ...numbers, 0);
+        const nextSequence = maxNumber + 1;
+        const nextNumber = `SC-${String(nextSequence).padStart(4, '0')}`;
 
         const id = `pur-${Date.now()}`;
         const newPurchase: PurchaseRequest = {
@@ -456,6 +497,10 @@ export const useInventoryStore = create<InventoryStoreState>()(
 
         set((state) => ({
           purchases: [newPurchase, ...state.purchases],
+          settings: {
+            ...state.settings,
+            lastPurchaseSequenceNumber: nextSequence,
+          },
         }));
 
         get().addAuditEntry({
@@ -481,7 +526,7 @@ export const useInventoryStore = create<InventoryStoreState>()(
       },
 
       duplicatePurchaseRequest: (id) => {
-        const { purchases } = get();
+        const { purchases, settings } = get();
         const original = purchases.find((p) => p.id === id);
         if (!original) return '';
 
@@ -491,8 +536,9 @@ export const useInventoryStore = create<InventoryStoreState>()(
             return match ? parseInt(match[1], 10) : 0;
           })
           .filter((n) => !isNaN(n));
-        const maxNumber = numbers.length > 0 ? Math.max(...numbers) : 0;
-        const nextNumber = `SC-${String(maxNumber + 1).padStart(4, '0')}`;
+        const maxNumber = Math.max(settings.lastPurchaseSequenceNumber || 0, ...numbers, 0);
+        const nextSequence = maxNumber + 1;
+        const nextNumber = `SC-${String(nextSequence).padStart(4, '0')}`;
 
         const newId = `pur-${Date.now()}`;
         const duplicated: PurchaseRequest = {
@@ -508,6 +554,10 @@ export const useInventoryStore = create<InventoryStoreState>()(
 
         set((state) => ({
           purchases: [duplicated, ...state.purchases],
+          settings: {
+            ...state.settings,
+            lastPurchaseSequenceNumber: nextSequence,
+          },
         }));
 
         get().showToast(`Solicitação duplicada como ${nextNumber}!`);
@@ -653,15 +703,17 @@ export const useInventoryStore = create<InventoryStoreState>()(
         try {
           const parsed = JSON.parse(jsonData);
           if (!parsed.materials || !Array.isArray(parsed.materials)) {
-            return { success: false, error: 'Arquivo JSON inválido: materiais não encontrados ou formato incorreto.' };
+            return { success: false, error: 'Arquivo JSON inválido: lista de materiais não encontrada ou formato incompatível.' };
           }
+          const sanitized = validateAndSanitizeStoredState(parsed);
           set({
-            materials: parsed.materials || [],
-            movements: parsed.movements || [],
-            purchases: parsed.purchases || [],
-            settings: parsed.settings || initialSettings,
+            materials: sanitized.materials,
+            movements: sanitized.movements,
+            purchases: sanitized.purchases,
+            settings: sanitized.settings,
+            auditLogs: sanitized.auditLogs,
           });
-          get().showToast('Backup restaurado com sucesso!', 'success');
+          get().showToast('Backup restaurado e validado com sucesso!', 'success');
           return { success: true };
         } catch (err: unknown) {
           const errorMsg = err instanceof Error ? err.message : 'Falha ao processar arquivo JSON.';
@@ -708,35 +760,34 @@ export const useInventoryStore = create<InventoryStoreState>()(
       name: 'estoque-lite-storage',
       version: 1,
       migrate: (persistedState: unknown) => {
-        if (!persistedState || typeof persistedState !== 'object') {
-          return {
-            materials: initialMaterials,
-            movements: initialMovements,
-            purchases: initialPurchases,
-            settings: initialSettings,
-            auditLogs: initialAuditLogs,
-          };
-        }
-        const state = persistedState as InventoryStoreState;
-        if (!state.auditLogs) {
-          state.auditLogs = initialAuditLogs;
-        }
-        return state;
+        return validateAndSanitizeStoredState(persistedState);
       },
-      storage: createJSONStorage(() => {
-        if (typeof window !== 'undefined' && window.localStorage) {
-          return window.localStorage;
-        }
-        const memoryMap = new Map<string, string>();
-        return {
-          getItem: (key: string) => memoryMap.get(key) ?? null,
-          setItem: (key: string, value: string) => { memoryMap.set(key, value); },
-          removeItem: (key: string) => { memoryMap.delete(key); },
-        };
-      }),
+      storage: createJSONStorage(() =>
+        createResilientStorage(typeof window !== 'undefined' ? window.localStorage : undefined)
+      ),
     }
   )
 );
+
+// Sincronização multi-abas e observabilidade de quota
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'estoque-lite-storage') {
+      try {
+        useInventoryStore.persist.rehydrate();
+      } catch (err) {
+        recordDiagnosticError(err, 'Storage.multiTabRehydrate');
+      }
+    }
+  });
+
+  window.addEventListener('almox-storage-quota-exceeded', () => {
+    useInventoryStore.getState().showToast(
+      'Limite de armazenamento do navegador atingido! Exporte um backup em Configurações.',
+      'error'
+    );
+  });
+}
 
 /**
  * Seletor auxiliar memoizado e de alta performance para obter a lista computada de materiais ativos

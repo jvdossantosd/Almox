@@ -70,6 +70,7 @@ export interface Settings {
   allowNegativeStock: boolean; // padrão: false
   categories: string[];
   suppliers: string[];
+  lastPurchaseSequenceNumber?: number;
 }
 
 export type StockStatus = 'Zerado' | 'Crítico' | 'Baixo' | 'OK';

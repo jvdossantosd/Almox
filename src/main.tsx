@@ -2,6 +2,18 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import './index.css';
+import { recordDiagnosticError } from './lib/storage';
+
+// Handlers globais de observabilidade para erros de runtime e promessas rejeitadas
+if (typeof window !== 'undefined') {
+  window.addEventListener('error', (event) => {
+    recordDiagnosticError(event.error || event.message, 'window.onerror');
+  });
+
+  window.addEventListener('unhandledrejection', (event) => {
+    recordDiagnosticError(event.reason || 'Unhandled Promise Rejection', 'unhandledrejection');
+  });
+}
 
 // Fontes locais para funcionamento offline (Almoxarifado)
 import '@fontsource/ibm-plex-sans/400.css';
