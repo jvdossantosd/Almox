@@ -18,7 +18,7 @@ export default defineConfig({
           'vendor-react': ['react', 'react-dom', 'react-router-dom', 'zustand'],
           'vendor-recharts': ['recharts'],
           'vendor-xlsx': ['xlsx'],
-          'vendor-icons': ['lucide-react'],
+          'vendor-icons': ['@phosphor-icons/react'],
         },
       },
     },
