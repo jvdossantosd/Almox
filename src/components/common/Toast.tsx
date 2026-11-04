@@ -30,7 +30,7 @@ export const Toast: React.FC = () => {
   }[activeToast.type];
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 animate-in slide-in-from-bottom-5 duration-150 print:hidden select-none">
+    <div className="fixed bottom-20 lg:bottom-5 right-4 sm:right-5 z-[60] animate-in slide-in-from-bottom-5 duration-150 print:hidden select-none">
       <div className="flex items-center gap-3 px-4 py-3 bg-almox-papel-2 border-2 border-almox-tinta rounded-almox shadow-hard max-w-md">
         <Icon name={iconName} size="md" className={iconColor} />
         <p className="font-sans text-sm font-semibold text-almox-tinta leading-snug flex-1">
