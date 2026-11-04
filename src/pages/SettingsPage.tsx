@@ -7,6 +7,12 @@ import { parseLocaleNumber, formatDateTime } from '../lib/formatters';
 import { PageHeader } from '../components/layout/PageHeader';
 import { Button } from '../components/ui/Button';
 import { Icon } from '../components/common/Icon';
+import {
+  getDiagnosticErrors,
+  clearDiagnosticErrors,
+  getStorageUsage,
+  DiagnosticError,
+} from '../lib/storage';
 
 export const SettingsPage: React.FC = () => {
   const settings = useInventoryStore((state) => state.settings);
@@ -71,6 +77,64 @@ export const SettingsPage: React.FC = () => {
   } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Diagnóstico e Telemetria SRE
+  const [diagnosticErrors, setDiagnosticErrors] = useState<DiagnosticError[]>([]);
+  const [storageUsage, setStorageUsage] = useState({ bytes: 0, kb: 0, mb: 0, itemCount: 0 });
+
+  const refreshDiagnostics = () => {
+    setDiagnosticErrors(getDiagnosticErrors());
+    setStorageUsage(getStorageUsage());
+  };
+
+  useEffect(() => {
+    refreshDiagnostics();
+  }, []);
+
+  const handleClearErrors = () => {
+    clearDiagnosticErrors();
+    refreshDiagnostics();
+    showToast('Histórico de erros de diagnóstico limpo com sucesso!', 'info');
+  };
+
+  const handleCopyDiagnosticReport = () => {
+    const report = {
+      app: 'Almox',
+      appVersion: '1.0.0',
+      schemaVersion: 1,
+      generatedAt: new Date().toISOString(),
+      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'Unknown',
+      online: typeof navigator !== 'undefined' ? navigator.onLine : true,
+      storage: {
+        totalEstimatedKB: storageUsage.kb,
+        totalEstimatedMB: storageUsage.mb,
+        keysCount: storageUsage.itemCount,
+      },
+      counts: {
+        materials: useInventoryStore.getState().materials.length,
+        movements: useInventoryStore.getState().movements.length,
+        purchases: useInventoryStore.getState().purchases.length,
+        auditLogs: useInventoryStore.getState().auditLogs.length,
+      },
+      settings: {
+        companyName: settings.companyName,
+        allowNegativeStock: settings.allowNegativeStock,
+        replenishFactor: settings.replenishFactor,
+      },
+      recentErrorsCount: diagnosticErrors.length,
+      recentErrors: diagnosticErrors,
+    };
+
+    const text = JSON.stringify(report, null, 2);
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).then(
+        () => showToast('Relatório de diagnóstico copiado com sucesso!', 'success'),
+        () => showToast('Não foi possível copiar automaticamente.', 'error')
+      );
+    } else {
+      showToast('Área de transferência não suportada neste navegador.', 'info');
+    }
+  };
 
   const handleSaveGeneral = (e: React.FormEvent) => {
     e.preventDefault();
@@ -537,6 +601,108 @@ export const SettingsPage: React.FC = () => {
         >
           VER TRILHA DE AUDITORIA
         </Button>
+      </div>
+
+      {/* Seção 7: Diagnóstico do Sistema & Telemetria SRE */}
+      <div className="bg-almox-papel-2 border-2 border-almox-tinta p-5 sm:p-6 shadow-card font-mono space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b-2 border-almox-tinta pb-4">
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <span className="text-[10px] uppercase font-bold tracking-widest text-almox-aco">
+                CONFIABILIDADE & SUPORTE TÉCNICO
+              </span>
+            </div>
+            <h3 className="font-display font-bold text-base sm:text-lg text-almox-tinta uppercase tracking-tight">
+              07. DIAGNÓSTICO DO SISTEMA & TELEMETRIA SRE
+            </h3>
+            <p className="text-xs text-almox-aco mt-0.5 font-sans">
+              Métricas de memória, armazenamento do navegador e logs de erros não-fatais capturados.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={refreshDiagnostics}
+              icon="undo"
+              title="Atualizar leituras de diagnóstico"
+            >
+              ATUALIZAR
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleCopyDiagnosticReport}
+              icon="clipboard"
+              title="Copiar relatório completo de suporte em formato JSON"
+            >
+              COPIAR RELATÓRIO
+            </Button>
+          </div>
+        </div>
+
+        {/* Métricas do Ambiente */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-almox-papel border border-almox-linha p-3 text-xs">
+          <div>
+            <span className="text-[10px] uppercase font-bold text-almox-aco block">VERSÃO DO APP</span>
+            <span className="font-bold text-sm text-almox-tinta">v1.0.0</span>
+          </div>
+          <div>
+            <span className="text-[10px] uppercase font-bold text-almox-aco block">SCHEMA DO BANCO</span>
+            <span className="font-bold text-sm text-almox-tinta">v1 (Monotônico)</span>
+          </div>
+          <div>
+            <span className="text-[10px] uppercase font-bold text-almox-aco block">USO STORAGE</span>
+            <span className="font-bold text-sm text-almox-tinta">{storageUsage.kb} KB ({storageUsage.mb} MB)</span>
+          </div>
+          <div>
+            <span className="text-[10px] uppercase font-bold text-almox-aco block">ERROS REGISTRADOS</span>
+            <span className={`font-bold text-sm ${diagnosticErrors.length > 0 ? 'text-almox-critico' : 'text-almox-ok'}`}>
+              {diagnosticErrors.length} / 50
+            </span>
+          </div>
+        </div>
+
+        {/* Lista dos Últimos Erros Registrados */}
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-bold text-almox-tinta uppercase">
+              ÚLTIMAS OCORRÊNCIAS CAPTURADAS ({diagnosticErrors.length}):
+            </span>
+            {diagnosticErrors.length > 0 && (
+              <button
+                onClick={handleClearErrors}
+                className="text-[11px] font-bold text-almox-critico hover:underline uppercase"
+              >
+                Limpar Logs
+              </button>
+            )}
+          </div>
+
+          {diagnosticErrors.length === 0 ? (
+            <div className="p-4 bg-almox-papel border border-dashed border-almox-linha text-center text-xs text-almox-aco">
+              ✓ NENHUM ERRO OU CRASH REGISTRADO NESTA SESSÃO. O SISTEMA ESTÁ OPERANDO DE FORMA ESTÁVEL.
+            </div>
+          ) : (
+            <div className="max-h-60 overflow-y-auto border border-almox-tinta divide-y divide-almox-linha bg-almox-papel text-xs">
+              {diagnosticErrors.map((err) => (
+                <div key={err.id} className="p-2.5 space-y-1">
+                  <div className="flex items-center justify-between text-[10px] text-almox-aco">
+                    <span className="font-bold text-almox-critico uppercase">[{err.source || 'Runtime'}]</span>
+                    <span>{new Date(err.timestamp).toLocaleTimeString('pt-BR')} ({new Date(err.timestamp).toLocaleDateString('pt-BR')})</span>
+                  </div>
+                  <p className="font-mono text-almox-tinta break-words">{err.message}</p>
+                  {err.stack && (
+                    <pre className="text-[10px] text-almox-aco overflow-x-auto p-1 bg-almox-papel-2 border border-almox-linha">
+                      {err.stack.slice(0, 300)}...
+                    </pre>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Modal da Trilha de Auditoria */}
