@@ -1,8 +1,12 @@
 import { Component, ErrorInfo, ReactNode } from 'react';
-import { AlertTriangle, RefreshCw, RotateCcw } from 'lucide-react';
+import { Icon } from './Icon';
+import { recordDiagnosticError } from '../../lib/storage';
+import { useInventoryStore } from '../../store/useInventoryStore';
 
 interface Props {
   children: ReactNode;
+  routeMode?: boolean;
+  routeName?: string;
 }
 
 interface State {
@@ -21,65 +25,104 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('ErrorBoundary capturou erro não tratado:', error, errorInfo);
+    recordDiagnosticError(
+      `${this.props.routeName ? `[${this.props.routeName}] ` : ''}${error.message}\n${errorInfo.componentStack || ''}`,
+      'ErrorBoundary'
+    );
   }
 
   private handleReload = () => {
     window.location.reload();
   };
 
-  private handleResetStorage = () => {
+  private handleReset = () => {
+    this.setState({ hasError: false, error: null });
+  };
+
+  private handleExportEmergencyBackup = () => {
     try {
-      localStorage.removeItem('estoque-lite-storage');
-    } catch {}
-    window.location.reload();
+      const state = useInventoryStore.getState();
+      const jsonStr = state.exportDataAsJSON();
+      const blob = new Blob([jsonStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Almox_Backup_Emergencia_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      alert(`Falha ao exportar backup: ${err}`);
+    }
   };
 
   public render() {
     if (this.state.hasError) {
-      return (
-        <div className="min-h-screen bg-[#F5F5FA] flex items-center justify-center p-4">
-          <div className="max-w-md w-full bg-white rounded-2xl shadow-xl border border-gray-100 p-6 text-center space-y-4">
-            <div className="w-14 h-14 bg-rose-100 text-rose-600 rounded-2xl flex items-center justify-center mx-auto shadow-sm">
-              <AlertTriangle size={30} />
-            </div>
+      const isRoute = this.props.routeMode;
 
-            <div className="space-y-1">
-              <h1 className="text-xl font-bold font-display text-gray-900">
-                Ocorreu uma falha inesperada
-              </h1>
-              <p className="text-xs text-gray-500">
-                O aplicativo encontrou um erro durante a renderização. Seus dados no navegador continuam protegidos.
-              </p>
-            </div>
+      const content = (
+        <div className="max-w-xl w-full bg-almox-papel-2 border-2 border-almox-tinta rounded-almox p-6 shadow-hard text-center space-y-4">
+          <div className="w-12 h-12 bg-almox-sinal text-almox-tinta border-2 border-almox-tinta rounded-almox-sm flex items-center justify-center mx-auto shadow-hard-sm">
+            <Icon name="warning" size="lg" />
+          </div>
 
-            {this.state.error && (
-              <div className="bg-gray-50 p-3 rounded-xl border border-gray-200 text-left text-xs font-mono text-gray-700 max-h-32 overflow-y-auto break-all">
-                {this.state.error.message}
-              </div>
+          <div className="space-y-1">
+            <h2 className="font-condensed font-black text-xl text-almox-tinta uppercase tracking-wide">
+              {isRoute
+                ? `FALHA NA TELA ${this.props.routeName ? this.props.routeName.toUpperCase() : ''}`
+                : 'OCORREU UMA FALHA INESPERADA'}
+            </h2>
+            <p className="font-mono text-xs text-almox-aco">
+              Ocorreu um erro de renderização. Seus dados cadastrados no navegador continuam protegidos e intactos.
+            </p>
+          </div>
+
+          {this.state.error && (
+            <div className="bg-almox-papel p-3 border border-almox-linha rounded-almox-sm text-left text-xs font-mono text-almox-tinta max-h-36 overflow-y-auto break-all">
+              {this.state.error.message}
+            </div>
+          )}
+
+          <div className="flex flex-col sm:flex-row gap-2 pt-2 justify-center">
+            {isRoute && (
+              <button
+                type="button"
+                onClick={this.handleReset}
+                className="flex items-center justify-center gap-1.5 py-2 px-3.5 bg-almox-sinal hover:bg-almox-sinal/80 text-almox-tinta border border-almox-tinta rounded-almox-sm font-condensed font-bold text-xs uppercase shadow-hard-sm active:translate-x-[1px] active:translate-y-[1px] transition-all"
+              >
+                <Icon name="undo" size="xs" />
+                <span>Tentar Novamente</span>
+              </button>
             )}
 
-            <div className="flex flex-col sm:flex-row gap-2 pt-2">
-              <button
-                type="button"
-                onClick={this.handleReload}
-                className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 bg-sige-purple hover:bg-purple-800 text-white rounded-xl text-xs font-semibold shadow-md transition-colors"
-              >
-                <RefreshCw size={14} />
-                <span>Recarregar Página</span>
-              </button>
+            <button
+              type="button"
+              onClick={this.handleReload}
+              className="flex items-center justify-center gap-1.5 py-2 px-3.5 bg-almox-papel-2 hover:bg-almox-papel text-almox-tinta border border-almox-tinta rounded-almox-sm font-condensed font-bold text-xs uppercase shadow-hard-sm active:translate-x-[1px] active:translate-y-[1px] transition-all"
+            >
+              <Icon name="undo" size="xs" />
+              <span>Recarregar Página</span>
+            </button>
 
-              <button
-                type="button"
-                onClick={this.handleResetStorage}
-                className="flex items-center justify-center gap-1.5 py-2.5 px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-semibold transition-colors"
-                title="Restaura os dados originais caso o armazenamento esteja corrompido"
-              >
-                <RotateCcw size={14} />
-                <span>Restaurar Padrão</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={this.handleExportEmergencyBackup}
+              className="flex items-center justify-center gap-1.5 py-2 px-3.5 bg-almox-tinta text-almox-papel border border-almox-tinta rounded-almox-sm font-condensed font-bold text-xs uppercase shadow-hard-sm hover:opacity-90 active:translate-x-[1px] active:translate-y-[1px] transition-all"
+              title="Gera um download imediato de todos os dados do banco local"
+            >
+              <Icon name="download" size="xs" />
+              <span>Baixar Backup</span>
+            </button>
           </div>
+        </div>
+      );
+
+      if (isRoute) {
+        return <div className="py-8 flex justify-center">{content}</div>;
+      }
+
+      return (
+        <div className="min-h-screen bg-almox-papel flex items-center justify-center p-4">
+          {content}
         </div>
       );
     }

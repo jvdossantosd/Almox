@@ -26,9 +26,9 @@ const SettingsPage = lazy(() =>
 );
 
 const PageLoadingFallback: React.FC = () => (
-  <div className="flex flex-col items-center justify-center min-h-[50vh] p-8 text-center space-y-3">
-    <div className="w-8 h-8 border-3 border-purple-200 border-t-purple-600 rounded-full animate-spin" />
-    <span className="text-xs font-semibold text-gray-500 tracking-wide uppercase">
+  <div className="flex flex-col items-center justify-center min-h-[50vh] p-8 text-center space-y-3 animate-in fade-in duration-100">
+    <div className="w-8 h-8 border-2 border-almox-linha border-t-almox-tinta rounded-full animate-spin" />
+    <span className="text-xs font-mono font-bold text-almox-aco tracking-wider uppercase">
       Carregando tela...
     </span>
   </div>
@@ -43,57 +43,75 @@ export const App: React.FC = () => {
             <Route
               index
               element={
-                <Suspense fallback={<PageLoadingFallback />}>
-                  <DashboardPage />
-                </Suspense>
+                <ErrorBoundary routeMode routeName="Painel">
+                  <Suspense fallback={<PageLoadingFallback />}>
+                    <DashboardPage />
+                  </Suspense>
+                </ErrorBoundary>
               }
             />
+            {/* Rota principal de Estoque */}
             <Route
-              path="planilha"
+              path="estoque"
               element={
-                <Suspense fallback={<PageLoadingFallback />}>
-                  <InventoryPage />
-                </Suspense>
+                <ErrorBoundary routeMode routeName="Estoque">
+                  <Suspense fallback={<PageLoadingFallback />}>
+                    <InventoryPage />
+                  </Suspense>
+                </ErrorBoundary>
               }
             />
+            {/* Alias retrocompatível com links legados da versão anterior */}
+            <Route path="planilha" element={<Navigate to="/estoque" replace />} />
+
             <Route
               path="movimentacoes"
               element={
-                <Suspense fallback={<PageLoadingFallback />}>
-                  <MovementsPage />
-                </Suspense>
+                <ErrorBoundary routeMode routeName="Movimentações">
+                  <Suspense fallback={<PageLoadingFallback />}>
+                    <MovementsPage />
+                  </Suspense>
+                </ErrorBoundary>
               }
             />
             <Route
               path="compras"
               element={
-                <Suspense fallback={<PageLoadingFallback />}>
-                  <PurchasePage />
-                </Suspense>
+                <ErrorBoundary routeMode routeName="Compras">
+                  <Suspense fallback={<PageLoadingFallback />}>
+                    <PurchasePage />
+                  </Suspense>
+                </ErrorBoundary>
               }
             />
             <Route
               path="reposicao"
               element={
-                <Suspense fallback={<PageLoadingFallback />}>
-                  <ReplenishmentPage />
-                </Suspense>
+                <ErrorBoundary routeMode routeName="Reposição">
+                  <Suspense fallback={<PageLoadingFallback />}>
+                    <ReplenishmentPage />
+                  </Suspense>
+                </ErrorBoundary>
               }
             />
             <Route
               path="relatorios"
               element={
-                <Suspense fallback={<PageLoadingFallback />}>
-                  <ReportsPage />
-                </Suspense>
+                <ErrorBoundary routeMode routeName="Relatórios">
+                  <Suspense fallback={<PageLoadingFallback />}>
+                    <ReportsPage />
+                  </Suspense>
+                </ErrorBoundary>
               }
             />
             <Route
               path="configuracoes"
               element={
-                <Suspense fallback={<PageLoadingFallback />}>
-                  <SettingsPage />
-                </Suspense>
+                <ErrorBoundary routeMode routeName="Configurações">
+                  <Suspense fallback={<PageLoadingFallback />}>
+                    <SettingsPage />
+                  </Suspense>
+                </ErrorBoundary>
               }
             />
             <Route path="*" element={<Navigate to="/" replace />} />
