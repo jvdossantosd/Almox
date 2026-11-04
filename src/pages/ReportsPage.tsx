@@ -137,7 +137,7 @@ export const ReportsPage: React.FC = () => {
   // 4. Dados Movimentações por Período
   const periodFilteredMovements = useMemo(() => {
     const startMs = periodStart ? new Date(`${periodStart}T00:00:00`).getTime() : 0;
-    const endMs = periodEnd ? new Date(`${periodEnd}T23:59:59`).getTime() : Infinity;
+    const endMs = periodEnd ? new Date(`${periodEnd}T23:59:59.999`).getTime() : Infinity;
 
     return movements.filter((mov) => {
       const movTime = new Date(mov.date).getTime();

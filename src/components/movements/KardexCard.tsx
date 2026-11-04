@@ -5,6 +5,7 @@ import {
 } from '../../store/useInventoryStore';
 import { exportKardexToExcel } from '../../lib/excel';
 import { formatNumber, formatDate, formatCurrency } from '../../lib/formatters';
+import { roundPrecision } from '../../lib/calculations';
 import { Button } from '../ui/Button';
 import { Stamp } from '../ui/Stamp';
 
@@ -34,7 +35,7 @@ export const KardexCard: React.FC = () => {
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
     const startDate = startDateStr ? new Date(`${startDateStr}T00:00:00`) : null;
-    const endDate = endDateStr ? new Date(`${endDateStr}T23:59:59`) : null;
+    const endDate = endDateStr ? new Date(`${endDateStr}T23:59:59.999`) : null;
 
     // Calcular saldo acumulado até a data inicial do filtro
     let runningBalance = currentMaterial.initialStock;
@@ -45,20 +46,21 @@ export const KardexCard: React.FC = () => {
       const mDate = new Date(m.date);
       if (startDate && mDate < startDate) {
         rowsBeforePeriod.push(m);
-        if (m.type === 'IN') runningBalance += m.quantity;
-        if (m.type === 'OUT') runningBalance -= m.quantity;
+        if (m.type === 'IN') runningBalance = roundPrecision(runningBalance + m.quantity, 4);
+        if (m.type === 'OUT') runningBalance = roundPrecision(runningBalance - m.quantity, 4);
       } else if (!endDate || mDate <= endDate) {
         rowsInPeriod.push(m);
       }
     });
 
-    const initialBal = runningBalance;
+    const initialBal = roundPrecision(runningBalance, 4);
 
     // Gerar linhas da tabela com saldo acumulado passo a passo
+    let currentBal = initialBal;
     const rows = rowsInPeriod.map((m) => {
       const inQty = m.type === 'IN' ? m.quantity : 0;
       const outQty = m.type === 'OUT' ? m.quantity : 0;
-      runningBalance = runningBalance + inQty - outQty;
+      currentBal = roundPrecision(currentBal + inQty - outQty, 4);
 
       let historyText = m.counterparty || '';
       if (m.isAdjustment) {
@@ -76,7 +78,7 @@ export const KardexCard: React.FC = () => {
         outQty: outQty > 0 ? formatNumber(outQty) : '-',
         rawIn: inQty,
         rawOut: outQty,
-        balance: runningBalance,
+        balance: currentBal,
         responsible: m.responsible,
       };
     });

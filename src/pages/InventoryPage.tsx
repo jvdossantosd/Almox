@@ -71,7 +71,7 @@ export const InventoryPage: React.FC = () => {
     if (!startDateStr && !endDateStr) return undefined;
     return {
       startDate: startDateStr ? new Date(`${startDateStr}T00:00:00`) : undefined,
-      endDate: endDateStr ? new Date(`${endDateStr}T23:59:59`) : undefined,
+      endDate: endDateStr ? new Date(`${endDateStr}T23:59:59.999`) : undefined,
     };
   }, [startDateStr, endDateStr]);
 

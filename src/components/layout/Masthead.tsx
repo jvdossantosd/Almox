@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useInventoryStore, useComputedMaterials } from '../../store/useInventoryStore';
 import { AlmoxLogo } from '../common/AlmoxLogo';
@@ -80,11 +80,15 @@ export const Masthead: React.FC<MastheadProps> = ({
   // Métricas para a faixa fina de status
   const itemsNeedingReplenishment = computedMaterials.filter((m) => m.needsReplenishment).length;
   
-  // Último lançamento registrado
-  const lastMovement = movements.length > 0 ? movements[movements.length - 1] : null;
-  const lastMovementTime = lastMovement
-    ? new Date(lastMovement.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-    : '--:--';
+  // Último lançamento registrado (movements[0] é o mais recente, prepend na store)
+  const lastMovement = movements[0] ?? null;
+  const lastMovementTime = useMemo(() => {
+    if (!lastMovement?.date) return '--:--';
+    const d = new Date(lastMovement.date);
+    return isNaN(d.getTime())
+      ? '--:--'
+      : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  }, [lastMovement]);
 
   const navLinks = [
     { to: '/', label: 'PAINEL', exact: true },
