@@ -6,31 +6,56 @@ import { parseLocaleNumber, formatDate } from './formatters';
 const VALID_UNITS: Set<string> = new Set(['un', 'kg', 'm', 'L', 'cx', 'pç']);
 
 /**
- * Exporta a planilha de estoque para arquivo .xlsx com formatação profissional
+ * Neutraliza tentativa de injeção de fórmulas CSV/Excel (CWE-1236)
+ * Se o valor for string e começar com =, +, -, @ ou quebras, prefixa com apóstrofo (')
+ */
+export function sanitizeExcelValue(value: unknown): unknown {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (/^[=+\-@\t\r]/.test(trimmed)) {
+      return `'${value}`;
+    }
+  }
+  return value;
+}
+
+/**
+ * Sanitiza o nome de uma aba do Excel:
+ * - Limite de 31 caracteres
+ * - Proibição de caracteres: \ / ? * [ ] :
+ */
+export function sanitizeSheetName(name: string): string {
+  const cleaned = name.replace(/[\\/?*[\]:]/g, '_').trim();
+  const truncated = cleaned.slice(0, 31).trim();
+  return truncated || 'Planilha';
+}
+
+/**
+ * Exporta a planilha de estoque para arquivo .xlsx com formatação profissional e proteção contra injeção
  */
 export function exportStockToExcel(
   stockList: MaterialStockComputed[],
   fileName = 'estoque_materiais.xlsx'
 ) {
   const data = stockList.map((item) => ({
-    'Código': item.material.code,
-    'Material': item.material.name,
-    'Categoria': item.material.category,
-    'Unidade': item.material.unit,
+    'Código': sanitizeExcelValue(item.material.code),
+    'Material': sanitizeExcelValue(item.material.name),
+    'Categoria': sanitizeExcelValue(item.material.category),
+    'Unidade': sanitizeExcelValue(item.material.unit),
     'Entradas': item.totalIn,
     'Saídas': item.totalOut,
     'Saldo Atual': item.currentStock,
     'Estoque Mínimo': item.material.minStock,
-    'Status': item.status,
-    'Localização': item.material.location || '-',
-    'Fornecedor Padrão': item.material.defaultSupplier || '-',
+    'Status': sanitizeExcelValue(item.status),
+    'Localização': sanitizeExcelValue(item.material.location || '-'),
+    'Fornecedor Padrão': sanitizeExcelValue(item.material.defaultSupplier || '-'),
     'Custo Unit. (R$)': item.material.unitCost,
     'Valor Total (R$)': item.totalValue,
   }));
 
   const worksheet = XLSX.utils.json_to_sheet(data);
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Estoque');
+  XLSX.utils.book_append_sheet(workbook, worksheet, sanitizeSheetName('Estoque'));
 
   // Largura das colunas
   worksheet['!cols'] = [
@@ -69,18 +94,19 @@ export function exportKardexToExcel(
   fileName?: string
 ) {
   const data = ledgerRows.map((r) => ({
-    'Data': r.date,
-    'Documento': r.document,
-    'Histórico': r.description,
-    'Entrada': r.inQty,
-    'Saída': r.outQty,
+    'Data': sanitizeExcelValue(r.date),
+    'Documento': sanitizeExcelValue(r.document),
+    'Histórico': sanitizeExcelValue(r.description),
+    'Entrada': typeof r.inQty === 'number' ? r.inQty : sanitizeExcelValue(r.inQty),
+    'Saída': typeof r.outQty === 'number' ? r.outQty : sanitizeExcelValue(r.outQty),
     'Saldo Acumulado': r.balance,
-    'Responsável': r.responsible,
+    'Responsável': sanitizeExcelValue(r.responsible),
   }));
 
   const worksheet = XLSX.utils.json_to_sheet(data);
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, `Kardex - ${material.code}`);
+  const safeSheetName = sanitizeSheetName(`Kardex - ${material.code}`);
+  XLSX.utils.book_append_sheet(workbook, worksheet, safeSheetName);
 
   worksheet['!cols'] = [
     { wch: 14 },
@@ -108,19 +134,20 @@ export function exportPurchaseRequestToExcel(
     const total = item.quantity * item.estimatedUnitCost;
     return {
       'Item': index + 1,
-      'Código': mat?.code || '-',
-      'Material': mat?.name || 'Item não encontrado',
-      'Unidade': mat?.unit || 'un',
+      'Código': sanitizeExcelValue(mat?.code || '-'),
+      'Material': sanitizeExcelValue(mat?.name || 'Item não encontrado'),
+      'Unidade': sanitizeExcelValue(mat?.unit || 'un'),
       'Qtd. Solicitada': item.quantity,
       'Custo Unit. Estimado (R$)': item.estimatedUnitCost,
       'Total Estimado (R$)': total,
-      'Observações': item.notes || '',
+      'Observações': sanitizeExcelValue(item.notes || ''),
     };
   });
 
   const worksheet = XLSX.utils.json_to_sheet(data);
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, request.number);
+  const safeSheetName = sanitizeSheetName(request.number);
+  XLSX.utils.book_append_sheet(workbook, worksheet, safeSheetName);
 
   worksheet['!cols'] = [
     { wch: 8 },  // Item
@@ -137,7 +164,7 @@ export function exportPurchaseRequestToExcel(
 }
 
 /**
- * Valida e processa dados brutos extraídos de planilha Excel
+ * Valida e processa dados brutos extraídos de planilha Excel com proteção de duplicidade e protótipo
  */
 export function parseMaterialsData(rawJson: Record<string, unknown>[]): {
   valid: Partial<Material>[];
@@ -145,8 +172,19 @@ export function parseMaterialsData(rawJson: Record<string, unknown>[]): {
 } {
   const valid: Partial<Material>[] = [];
   const invalid: { row: number; data: Record<string, unknown>; reason: string }[] = [];
+  const seenCodes = new Set<string>();
 
   rawJson.forEach((row, idx) => {
+    // Proteção contra Prototype Pollution
+    if (
+      Object.prototype.hasOwnProperty.call(row, '__proto__') ||
+      Object.prototype.hasOwnProperty.call(row, 'constructor') ||
+      Object.prototype.hasOwnProperty.call(row, 'prototype')
+    ) {
+      invalid.push({ row: idx + 2, data: {}, reason: 'Propriedade reservada detectada na linha' });
+      return;
+    }
+
     const code = String(row['Código'] || row['Codigo'] || row['code'] || '').trim();
     const name = String(row['Material'] || row['Nome'] || row['name'] || '').trim();
 
@@ -154,6 +192,13 @@ export function parseMaterialsData(rawJson: Record<string, unknown>[]): {
       invalid.push({ row: idx + 2, data: row, reason: 'Código ou Nome do material ausente' });
       return;
     }
+
+    const normalizedCode = code.toUpperCase();
+    if (seenCodes.has(normalizedCode)) {
+      invalid.push({ row: idx + 2, data: row, reason: `Código "${code}" duplicado na mesma planilha` });
+      return;
+    }
+    seenCodes.add(normalizedCode);
 
     const rawUnit = String(row['Unidade'] || row['Un.'] || row['unit'] || 'un').trim();
     if (!VALID_UNITS.has(rawUnit)) {
@@ -188,14 +233,27 @@ export function parseMaterialsData(rawJson: Record<string, unknown>[]): {
 }
 
 /**
- * Lê e valida um ArrayBuffer de arquivo Excel (.xlsx / .xls)
+ * Lê e valida um ArrayBuffer de arquivo Excel (.xlsx / .xls) de forma resiliente
  */
 export function parseMaterialsFromBuffer(buffer: ArrayBuffer) {
-  const workbook = XLSX.read(buffer, { type: 'array' });
-  const firstSheetName = workbook.SheetNames[0];
-  const worksheet = workbook.Sheets[firstSheetName];
-  const rawJson: Record<string, unknown>[] = XLSX.utils.sheet_to_json(worksheet);
-  return parseMaterialsData(rawJson);
+  try {
+    const workbook = XLSX.read(buffer, { type: 'array' });
+    if (!workbook || !workbook.SheetNames || workbook.SheetNames.length === 0) {
+      return { valid: [], invalid: [] };
+    }
+    const firstSheetName = workbook.SheetNames[0];
+    if (!firstSheetName) {
+      return { valid: [], invalid: [] };
+    }
+    const worksheet = workbook.Sheets[firstSheetName];
+    if (!worksheet) {
+      return { valid: [], invalid: [] };
+    }
+    const rawJson: Record<string, unknown>[] = XLSX.utils.sheet_to_json(worksheet);
+    return parseMaterialsData(rawJson);
+  } catch {
+    return { valid: [], invalid: [] };
+  }
 }
 
 /**
@@ -224,12 +282,12 @@ export function parseMaterialsExcel(file: File): Promise<Partial<Material>[]> {
  */
 export function exportAbcToExcel(abcList: AbcItem[], fileName = 'relatorio_curva_abc.xlsx') {
   const data = abcList.map((item) => ({
-    'Classe': item.abcClass,
-    'Código': item.material.code,
-    'Material': item.material.name,
-    'Categoria': item.material.category,
+    'Classe': sanitizeExcelValue(item.abcClass),
+    'Código': sanitizeExcelValue(item.material.code),
+    'Material': sanitizeExcelValue(item.material.name),
+    'Categoria': sanitizeExcelValue(item.material.category),
     'Saldo Atual': item.currentStock,
-    'Unidade': item.material.unit,
+    'Unidade': sanitizeExcelValue(item.material.unit),
     'Custo Unit. (R$)': item.material.unitCost,
     'Valor Total (R$)': item.totalValue,
     '% do Total': `${item.itemPercentage}%`,
@@ -238,7 +296,7 @@ export function exportAbcToExcel(abcList: AbcItem[], fileName = 'relatorio_curva
 
   const worksheet = XLSX.utils.json_to_sheet(data);
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Curva ABC');
+  XLSX.utils.book_append_sheet(workbook, worksheet, sanitizeSheetName('Curva ABC'));
 
   worksheet['!cols'] = [
     { wch: 8 },  // Classe
@@ -265,11 +323,11 @@ export function exportStaleToExcel(
   fileName?: string
 ) {
   const data = staleList.map((item) => ({
-    'Código': item.material.code,
-    'Material': item.material.name,
-    'Categoria': item.material.category,
+    'Código': sanitizeExcelValue(item.material.code),
+    'Material': sanitizeExcelValue(item.material.name),
+    'Categoria': sanitizeExcelValue(item.material.category),
     'Saldo Parado': item.currentStock,
-    'Unidade': item.material.unit,
+    'Unidade': sanitizeExcelValue(item.material.unit),
     'Custo Unit. (R$)': item.material.unitCost,
     'Capital Imobilizado (R$)': item.immobilizedValue,
     'Última Saída': item.lastExitDate ? formatDate(item.lastExitDate) : 'Nunca teve saída',
@@ -278,7 +336,7 @@ export function exportStaleToExcel(
 
   const worksheet = XLSX.utils.json_to_sheet(data);
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Itens Parados');
+  XLSX.utils.book_append_sheet(workbook, worksheet, sanitizeSheetName('Itens Parados'));
 
   worksheet['!cols'] = [
     { wch: 12 },
@@ -309,20 +367,20 @@ export function exportPeriodMovementsToExcel(
       'Data': formatDate(mov.date),
       'Tipo': mov.type === 'IN' ? 'Entrada' : 'Saída',
       'Ajuste Balanço': mov.isAdjustment ? 'Sim' : 'Não',
-      'Documento': mov.document,
-      'Código Material': mat?.code || '-',
-      'Material': mat?.name || 'Não identificado',
+      'Documento': sanitizeExcelValue(mov.document),
+      'Código Material': sanitizeExcelValue(mat?.code || '-'),
+      'Material': sanitizeExcelValue(mat?.name || 'Não identificado'),
       'Quantidade': mov.quantity,
-      'Unidade': mat?.unit || '-',
-      'Contraparte': mov.counterparty,
-      'Responsável': mov.responsible,
-      'Observações': mov.notes || '',
+      'Unidade': sanitizeExcelValue(mat?.unit || '-'),
+      'Contraparte': sanitizeExcelValue(mov.counterparty),
+      'Responsável': sanitizeExcelValue(mov.responsible),
+      'Observações': sanitizeExcelValue(mov.notes || ''),
     };
   });
 
   const worksheet = XLSX.utils.json_to_sheet(data);
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Movimentações');
+  XLSX.utils.book_append_sheet(workbook, worksheet, sanitizeSheetName('Movimentações'));
 
   worksheet['!cols'] = [
     { wch: 12 },

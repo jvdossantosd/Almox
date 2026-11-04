@@ -93,4 +93,67 @@ describe('Exportação e Importação Excel (.xlsx)', () => {
     const outBuffer = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
     expect(outBuffer.byteLength).toBeGreaterThan(1000);
   });
+
+  it('BUG-S1-05: neutraliza injeção de fórmulas iniciadas por =, +, - ou @', async () => {
+    const { sanitizeExcelValue, sanitizeSheetName } = await import('./excel');
+
+    expect(sanitizeExcelValue('=SUM(A1:A10)')).toBe("'=SUM(A1:A10)");
+    expect(sanitizeExcelValue('+12345')).toBe("'+12345");
+    expect(sanitizeExcelValue('-CMD')).toBe("'-CMD");
+    expect(sanitizeExcelValue('@HYPERLINK("http://attacker.com")')).toBe("'@HYPERLINK(\"http://attacker.com\")");
+    expect(sanitizeExcelValue('Normal Material')).toBe('Normal Material');
+    expect(sanitizeExcelValue(42)).toBe(42);
+
+    // Sanitização de nome de aba (max 31 chars e sem \ / ? * [ ] :)
+    expect(sanitizeSheetName('Kardex - ABC/123/XYZ-EXTREMELY-LONG-SHEET-NAME-OVER-31-CHARS')).toHaveLength(31);
+    expect(sanitizeSheetName('Kardex - ABC/123')).not.toContain('/');
+    expect(sanitizeSheetName('Sheet:Name?*[]')).not.toMatch(/[:?*[\]]/);
+  });
+
+  it('BUG-S1-06: não crasha ao importar arquivo Excel vazio ou sem abas', () => {
+    // 1. Buffer vazio (0 bytes)
+    const emptyZeroBuffer = new Uint8Array(0).buffer;
+    expect(() => {
+      const res = parseMaterialsFromBuffer(emptyZeroBuffer);
+      expect(res.valid.length).toBe(0);
+      expect(res.invalid.length).toBe(0);
+    }).not.toThrow();
+
+    // 2. Workbook com aba vazia (sem linhas)
+    const emptyWb = XLSX.utils.book_new();
+    const emptyWs = XLSX.utils.aoa_to_sheet([]);
+    XLSX.utils.book_append_sheet(emptyWb, emptyWs, 'Planilha1');
+    const emptyBuffer = XLSX.write(emptyWb, { type: 'array', bookType: 'xlsx' });
+
+    expect(() => {
+      const res = parseMaterialsFromBuffer(emptyBuffer);
+      expect(res.valid.length).toBe(0);
+      expect(res.invalid.length).toBe(0);
+    }).not.toThrow();
+  });
+
+  it('BUG-S1-08: rejeita códigos duplicados dentro da mesma planilha importada', () => {
+    const duplicateRows = [
+      {
+        'Código': 'MAT-DUP-01',
+        'Material': 'Primeiro Item',
+        'Unidade': 'un',
+      },
+      {
+        'Código': '  mat-dup-01  ', // Duplicata em minúsculas com espaços
+        'Material': 'Segundo Item Duplicado',
+        'Unidade': 'un',
+      },
+    ];
+
+    const ws = XLSX.utils.json_to_sheet(duplicateRows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Dados');
+    const buffer = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+
+    const result = parseMaterialsFromBuffer(buffer);
+    expect(result.valid.length).toBe(1);
+    expect(result.invalid.length).toBe(1);
+    expect(result.invalid[0].reason).toContain('duplicado');
+  });
 });
