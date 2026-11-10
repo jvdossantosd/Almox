@@ -273,12 +273,15 @@ export function computeAllMaterialsStock(
 
     const status = calculateStockStatus(currentStock, mat.minStock);
     const ratio = mat.minStock > 0 ? currentStock / mat.minStock : 999;
-    const needs = needsReplenishment(status);
-    const suggestedPurchaseQty = calculateSuggestedPurchaseQuantity(
-      currentStock,
-      mat.minStock,
-      replenishFactor
-    );
+    const isMatActive = mat.active !== false;
+    const needs = isMatActive && needsReplenishment(status);
+    const suggestedPurchaseQty = isMatActive
+      ? calculateSuggestedPurchaseQuantity(
+          currentStock,
+          mat.minStock,
+          replenishFactor
+        )
+      : 0;
     const totalValue = roundPrecision(currentStock * (mat.unitCost || 0), 2);
 
     result[i] = {
