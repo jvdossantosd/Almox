@@ -8,8 +8,14 @@ const VALID_UNITS: Set<string> = new Set(['un', 'kg', 'm', 'L', 'cx', 'pç']);
 /**
  * Neutraliza tentativa de injeção de fórmulas CSV/Excel (CWE-1236)
  * Se o valor for string e começar com =, +, -, @ ou quebras, prefixa com apóstrofo (')
+ * Valores numéricos NUNCA recebem apóstrofo.
  */
 export function sanitizeExcelValue(value: unknown): unknown {
+  // Campos numéricos NUNCA recebem apóstrofo para preservar tipo número no Excel
+  if (typeof value === 'number') return value;
+  if (typeof value === 'boolean') return value;
+  if (value === null || value === undefined) return value;
+
   if (typeof value === 'string') {
     const trimmed = value.trim();
     if (/^[=+\-@\t\r]/.test(trimmed)) {
@@ -17,6 +23,18 @@ export function sanitizeExcelValue(value: unknown): unknown {
     }
   }
   return value;
+}
+
+/**
+ * Remove o prefixo apóstrofo de proteção caso exista, restaurando o texto original
+ */
+export function desanitizeExcelValue(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  const str = String(value).trim();
+  if (str.startsWith("'") && /^[=+\-@\t\r]/.test(str.slice(1).trim())) {
+    return str.slice(1).trim();
+  }
+  return str;
 }
 
 /**
@@ -185,8 +203,10 @@ export function parseMaterialsData(rawJson: Record<string, unknown>[]): {
       return;
     }
 
-    const code = String(row['Código'] || row['Codigo'] || row['code'] || '').trim();
-    const name = String(row['Material'] || row['Nome'] || row['name'] || '').trim();
+    const rawCode = String(row['Código'] || row['Codigo'] || row['code'] || '').trim();
+    const rawName = String(row['Material'] || row['Nome'] || row['name'] || '').trim();
+    const code = desanitizeExcelValue(rawCode);
+    const name = desanitizeExcelValue(rawName);
 
     if (!code || !name) {
       invalid.push({ row: idx + 2, data: row, reason: 'Código ou Nome do material ausente' });
@@ -209,7 +229,7 @@ export function parseMaterialsData(rawJson: Record<string, unknown>[]): {
     valid.push({
       code,
       name,
-      category: String(row['Categoria'] || row['category'] || 'Geral').trim(),
+      category: desanitizeExcelValue(row['Categoria'] || row['category'] || 'Geral'),
       unit: rawUnit as UnitType,
       minStock: parseLocaleNumber(
         (row['Estoque Mínimo'] ?? row['Minimo'] ?? row['minStock']) as string | number,
@@ -219,8 +239,8 @@ export function parseMaterialsData(rawJson: Record<string, unknown>[]): {
         (row['Estoque Inicial'] ?? row['Saldo'] ?? row['initialStock']) as string | number,
         0
       ),
-      location: String(row['Localização'] || row['Localizacao'] || row['location'] || '').trim(),
-      defaultSupplier: String(row['Fornecedor Padrão'] || row['Fornecedor'] || row['defaultSupplier'] || '').trim(),
+      location: desanitizeExcelValue(row['Localização'] || row['Localizacao'] || row['location'] || ''),
+      defaultSupplier: desanitizeExcelValue(row['Fornecedor Padrão'] || row['Fornecedor'] || row['defaultSupplier'] || ''),
       unitCost: parseLocaleNumber(
         (row['Custo Unit. (R$)'] ?? row['Custo Unit.'] ?? row['Custo'] ?? row['unitCost']) as string | number,
         0
