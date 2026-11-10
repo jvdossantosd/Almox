@@ -185,7 +185,7 @@ export const BatchMovementForm: React.FC<{ onSuccessTabChange: () => void }> = (
         </div>
 
         {/* Leitor de Código de Barras com Foco Rápido */}
-        <form onSubmit={handleBarcodeSubmit} className="flex items-center gap-2">
+        <form onSubmit={handleBarcodeSubmit} noValidate className="flex items-center gap-2">
           <div className="relative">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-almox-aco pointer-events-none">
               <Icon name="barcode" size={16} />

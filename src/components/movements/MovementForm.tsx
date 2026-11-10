@@ -268,7 +268,7 @@ export const MovementForm: React.FC<{ onSuccessTabChange?: () => void }> = ({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           {/* Data e Material */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>

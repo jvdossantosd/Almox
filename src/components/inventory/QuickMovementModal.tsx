@@ -162,7 +162,7 @@ export const QuickMovementModal: React.FC<QuickMovementModalProps> = ({
       subtitle="O saldo será recalculado e atualizado imediatamente no sistema"
       maxWidth="lg"
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         {/* Alternador Mecânico de Tipo (Entrada / Saída) */}
         <div className="grid grid-cols-2 gap-2 p-1 bg-almox-papel-3 border border-almox-linha rounded-almox select-none">
           <button

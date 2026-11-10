@@ -153,7 +153,7 @@ export const MaterialFormModal: React.FC<MaterialFormModalProps> = ({
       subtitle="PREENCHA OS PARÂMETROS PARA CONTROLE DE ESTOQUE E PRATELEIRA"
       maxWidth="lg"
     >
-      <form onSubmit={handleSubmit} className="space-y-4 font-mono text-xs">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4 font-mono text-xs">
         {errorMsg && (
           <div className="p-3 bg-red-50 border-2 border-almox-status-critico text-almox-status-critico flex items-start gap-2">
             <Icon name="alert" size={16} className="shrink-0 mt-0.5" />
