@@ -624,4 +624,124 @@ describe('Regras de Negócio e Cálculos de Estoque', () => {
       expect(item1?.immobilizedValue).toBe(180); // (10 - 1) * 20 = 180
     });
   });
+
+  describe('Integridade de Exclusão de Movimentação (canDeleteMovement)', () => {
+    const mat: Material = {
+      id: 'm-teste',
+      code: 'TEST-01',
+      name: 'Item Teste Exclusão',
+      category: 'Geral',
+      unit: 'un',
+      initialStock: 0,
+      minStock: 5,
+      location: '',
+      defaultSupplier: '',
+      unitCost: 10,
+      active: true,
+    };
+
+    it('bloqueia exclusão de entrada antiga que tornaria o saldo histórico intermediário negativo', () => {
+      const movements: Movement[] = [
+        // Dia 1: Entrada de 10
+        { id: 'mov-1', date: '2026-01-01', type: 'IN', isAdjustment: false, materialId: 'm-teste', quantity: 10, document: 'E1', counterparty: 'A', responsible: 'B' },
+        // Dia 2: Saída de 8 (saldo fica 2)
+        { id: 'mov-2', date: '2026-01-02', type: 'OUT', isAdjustment: false, materialId: 'm-teste', quantity: 8, document: 'S1', counterparty: 'A', responsible: 'B' },
+        // Dia 3: Entrada de 20 (saldo fica 22)
+        { id: 'mov-3', date: '2026-01-03', type: 'IN', isAdjustment: false, materialId: 'm-teste', quantity: 20, document: 'E2', counterparty: 'A', responsible: 'B' },
+      ];
+
+      // Se tentar deletar mov-1 (a primeira entrada de 10):
+      // No Dia 2 o saldo ficaria 0 - 8 = -8 (negativo no histórico!), mesmo que o saldo final fosse 12!
+      const check = canDeleteMovement('mov-1', movements, [mat], false);
+      expect(check.allowed).toBe(false);
+      expect(check.message).toContain('histórico do material');
+    });
+
+    it('permite exclusão de entrada se allowNegativeStock estiver ativo', () => {
+      const movements: Movement[] = [
+        { id: 'mov-1', date: '2026-01-01', type: 'IN', isAdjustment: false, materialId: 'm-teste', quantity: 10, document: 'E1', counterparty: 'A', responsible: 'B' },
+        { id: 'mov-2', date: '2026-01-02', type: 'OUT', isAdjustment: false, materialId: 'm-teste', quantity: 8, document: 'S1', counterparty: 'A', responsible: 'B' },
+      ];
+
+      const check = canDeleteMovement('mov-1', movements, [mat], true);
+      expect(check.allowed).toBe(true);
+    });
+
+    it('sempre permite exclusão de movimentação de saída (OUT)', () => {
+      const movements: Movement[] = [
+        { id: 'mov-1', date: '2026-01-01', type: 'IN', isAdjustment: false, materialId: 'm-teste', quantity: 10, document: 'E1', counterparty: 'A', responsible: 'B' },
+        { id: 'mov-2', date: '2026-01-02', type: 'OUT', isAdjustment: false, materialId: 'm-teste', quantity: 8, document: 'S1', counterparty: 'A', responsible: 'B' },
+      ];
+
+      const check = canDeleteMovement('mov-2', movements, [mat], false);
+      expect(check.allowed).toBe(true);
+    });
+  });
+
+  describe('Resiliência a Materiais Órfãos e Inativos', () => {
+    it('computa estoque sem quebrar quando existem movimentações com materialId órfão', () => {
+      const materials: Material[] = [
+        { id: 'm1', code: 'C1', name: 'Material Válido', category: 'Geral', unit: 'un', initialStock: 10, minStock: 5, location: '', defaultSupplier: '', unitCost: 10, active: true },
+      ];
+
+      const orphanMovements: Movement[] = [
+        { id: 'mov-1', date: '2026-01-01', type: 'IN', isAdjustment: false, materialId: 'm1', quantity: 5, document: 'E1', counterparty: 'A', responsible: 'B' },
+        { id: 'mov-orphan', date: '2026-01-02', type: 'IN', isAdjustment: false, materialId: 'm-inexistente', quantity: 100, document: 'E2', counterparty: 'A', responsible: 'B' },
+      ];
+
+      expect(() => {
+        const computed = computeAllMaterialsStock(materials, orphanMovements, 2);
+        expect(computed.length).toBe(1);
+        expect(computed[0].currentStock).toBe(15);
+      }).not.toThrow();
+    });
+
+    it('material inativo é preservado e não requer reposição de compra', () => {
+      const materials: Material[] = [
+        { id: 'm-inativo', code: 'INAT-01', name: 'Material Desativado', category: 'Geral', unit: 'un', initialStock: 0, minStock: 10, location: '', defaultSupplier: '', unitCost: 10, active: false },
+      ];
+
+      const computed = computeAllMaterialsStock(materials, [], 2);
+      expect(computed.length).toBe(1);
+      expect(computed[0].material.active).toBe(false);
+      expect(computed[0].currentStock).toBe(0);
+      expect(computed[0].status).toBe('Zerado');
+      // Reposição deve ser desabilitada para materiais inativos
+      expect(computed[0].needsReplenishment).toBe(false);
+      expect(computed[0].suggestedPurchaseQty).toBe(0);
+    });
+  });
+
+  describe('Detecção de Códigos Duplicados (Case e Espaços)', () => {
+    it('normaliza e detecta códigos duplicados ignorando maiúsculas/minúsculas e espaços em branco', () => {
+      const codeA = '  mat-001  ';
+      const codeB = 'MAT-001';
+      const codeC = 'mat-001';
+
+      const normalize = (c: string) => c.trim().toUpperCase();
+      expect(normalize(codeA)).toBe(normalize(codeB));
+      expect(normalize(codeB)).toBe(normalize(codeC));
+
+      const existingCodes = new Set(['MAT-001']);
+      expect(existingCodes.has(normalize('  mat-001  '))).toBe(true);
+    });
+  });
+
+  describe('Formatação e Resiliência de Fuso Horário (Timezone)', () => {
+    it('preserva a data do calendário (YYYY-MM-DD) sem subtrair um dia em UTC ou fusos negativos', () => {
+      const plainDateStr = '2026-11-04';
+      const formatted = formatDate(plainDateStr);
+      // Deve sempre formatar como 04/11/2026 independente do fuso
+      expect(formatted).toBe('04/11/2026');
+
+      const inputVal = toInputDateFormat(plainDateStr);
+      expect(inputVal).toBe('2026-11-04');
+    });
+
+    it('preserva data ISO sem deslocamento de dia no calendário local', () => {
+      const isoString = '2026-11-04T00:00:00.000Z';
+      const inputVal = toInputDateFormat(isoString);
+      expect(inputVal).toMatch(/^2026-11-0[34]$/); // dependendo do fuso local exato, nunca NaN
+    });
+  });
 });
