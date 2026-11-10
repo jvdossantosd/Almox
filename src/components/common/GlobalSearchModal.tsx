@@ -11,6 +11,7 @@ export const GlobalSearchModal: React.FC = () => {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
   const { openQuickMovement } = useLayoutContext();
@@ -23,7 +24,7 @@ export const GlobalSearchModal: React.FC = () => {
     return new Map(computedList.map((c) => [c.material.id, c]));
   }, [computedList]);
 
-  // Listener para atalho Ctrl+K / Cmd+K global
+  // Listener para atalho Ctrl+K / Cmd+K global, scroll lock e focus trap
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -36,6 +37,46 @@ export const GlobalSearchModal: React.FC = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen]);
+
+  // Scroll lock e focus trap quando aberto
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleFocusTrap = (e: KeyboardEvent) => {
+      if (e.key === 'Tab' && containerRef.current) {
+        const focusables = Array.from(
+          containerRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+
+        if (e.shiftKey) {
+          if (document.activeElement === first) {
+            e.preventDefault();
+            last?.focus();
+          }
+        } else {
+          if (document.activeElement === last) {
+            e.preventDefault();
+            first?.focus();
+          }
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleFocusTrap);
+
+    return () => {
+      window.removeEventListener('keydown', handleFocusTrap);
+      document.body.style.overflow = originalOverflow;
+    };
   }, [isOpen]);
 
   // Foco automático no input ao abrir
@@ -239,6 +280,7 @@ export const GlobalSearchModal: React.FC = () => {
       onClick={() => setIsOpen(false)}
     >
       <div
+        ref={containerRef}
         className="w-full max-w-2xl bg-almox-papel-2 border-2 border-almox-tinta rounded-almox shadow-hard-lg overflow-hidden flex flex-col max-h-[80vh]"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
