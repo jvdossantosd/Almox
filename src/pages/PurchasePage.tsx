@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   useInventoryStore,
@@ -92,15 +92,7 @@ export const PurchasePage: React.FC = () => {
   // Seletor de novo item no documento
   const [selectedNewMaterialId, setSelectedNewMaterialId] = useState('');
 
-  // Ao abrir com ?nova=true ou sessionStorage
-  useEffect(() => {
-    if (searchParams.get('nova') === 'true') {
-      handleCreateNew();
-      setSearchParams({});
-    }
-  }, [searchParams, setSearchParams]);
-
-  const handleCreateNew = () => {
+  const handleCreateNew = useCallback(() => {
     setDocNumber('SC-NOVA');
     setDateStr(toInputDateFormat(new Date()));
     setRequester('Carlos Almoxarife');
@@ -139,7 +131,15 @@ export const PurchasePage: React.FC = () => {
 
     setActivePurchaseId(null);
     setMode('edit');
-  };
+  }, [computedMap, settings.suppliers]);
+
+  // Ao abrir com ?nova=true ou sessionStorage
+  useEffect(() => {
+    if (searchParams.get('nova') === 'true') {
+      handleCreateNew();
+      setSearchParams({});
+    }
+  }, [searchParams, setSearchParams, handleCreateNew]);
 
   const handleEditPurchase = (req: PurchaseRequest) => {
     setActivePurchaseId(req.id);

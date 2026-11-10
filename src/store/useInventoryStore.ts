@@ -800,8 +800,16 @@ export function useComputedMaterials(periodFilter?: { startDate?: Date; endDate?
   const startMs = periodFilter?.startDate ? periodFilter.startDate.getTime() : null;
   const endMs = periodFilter?.endDate ? periodFilter.endDate.getTime() : null;
 
+  const normalizedFilter = useMemo(() => {
+    if (startMs === null && endMs === null) return undefined;
+    return {
+      startDate: startMs !== null ? new Date(startMs) : undefined,
+      endDate: endMs !== null ? new Date(endMs) : undefined,
+    };
+  }, [startMs, endMs]);
+
   return useMemo(() => {
     const activeMaterials = materials.filter((m) => m.active);
-    return computeAllMaterialsStock(activeMaterials, movements, replenishFactor, periodFilter);
-  }, [materials, movements, replenishFactor, startMs, endMs]);
+    return computeAllMaterialsStock(activeMaterials, movements, replenishFactor, normalizedFilter);
+  }, [materials, movements, replenishFactor, normalizedFilter]);
 }
