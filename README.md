@@ -1,4 +1,6 @@
-# Almox - Sistema Web de Controle de Estoque de Materiais
+# Almox
+
+## Sistema Web de Controle de Estoque de Materiais
 
 Software web profissional para **Controle de Estoque e Almoxarifado de Materiais**, 100% em português do Brasil, construído com arquitetura **offline-first & PWA** (React + TypeScript + Vite + TailwindCSS + Zustand). Opera inteiramente no cliente sem dependência de servidores externos, persistindo dados localmente via `localStorage` e oferecendo suporte a exportação/importação via planilhas Excel (.xlsx) e arquivos JSON.
 
