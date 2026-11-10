@@ -11,6 +11,8 @@ import {
   getDiagnosticErrors,
   clearDiagnosticErrors,
   getStorageUsage,
+  listQuarantineSnapshots,
+  restoreFromQuarantine,
   DiagnosticError,
 } from '../lib/storage';
 
@@ -80,11 +82,21 @@ export const SettingsPage: React.FC = () => {
 
   // Diagnóstico e Telemetria SRE
   const [diagnosticErrors, setDiagnosticErrors] = useState<DiagnosticError[]>([]);
-  const [storageUsage, setStorageUsage] = useState({ bytes: 0, kb: 0, mb: 0, itemCount: 0 });
+  const [storageUsage, setStorageUsage] = useState({
+    bytes: 0,
+    kb: 0,
+    mb: 0,
+    itemCount: 0,
+    quotaPercent: 0,
+    isNearQuota: false,
+  });
+  const [quarantineSnapshots, setQuarantineSnapshots] = useState<{ key: string; date: string; sizeBytes: number }[]>([]);
+  const [quarantineToRestore, setQuarantineToRestore] = useState<string | null>(null);
 
   const refreshDiagnostics = () => {
     setDiagnosticErrors(getDiagnosticErrors());
     setStorageUsage(getStorageUsage());
+    setQuarantineSnapshots(listQuarantineSnapshots());
   };
 
   useEffect(() => {
@@ -95,6 +107,19 @@ export const SettingsPage: React.FC = () => {
     clearDiagnosticErrors();
     refreshDiagnostics();
     showToast('Histórico de erros de diagnóstico limpo com sucesso!', 'info');
+  };
+
+  const handleConfirmRestoreQuarantine = () => {
+    if (!quarantineToRestore) return;
+    const ok = restoreFromQuarantine(quarantineToRestore);
+    if (ok) {
+      showToast('Dados restaurados da quarentena com sucesso! Recarregando sistema...', 'success');
+      setQuarantineToRestore(null);
+      setTimeout(() => window.location.reload(), 600);
+    } else {
+      showToast('Falha ao restaurar dados da quarentena selecionada.', 'error');
+      setQuarantineToRestore(null);
+    }
   };
 
   const handleCopyDiagnosticReport = () => {
@@ -235,7 +260,7 @@ export const SettingsPage: React.FC = () => {
       />
 
       {/* Seção 1: Dados Gerais e Regras de Negócio */}
-      <form onSubmit={handleSaveGeneral} className="bg-almox-papel-2 border-2 border-almox-tinta p-5 sm:p-6 shadow-card space-y-5">
+      <form onSubmit={handleSaveGeneral} noValidate className="bg-almox-papel-2 border-2 border-almox-tinta p-5 sm:p-6 shadow-card space-y-5">
         <div className="flex items-center justify-between border-b-2 border-almox-tinta pb-3 font-mono">
           <div className="flex items-center gap-2">
             <Icon name="gear" size={18} className="text-almox-tinta" />
@@ -642,6 +667,21 @@ export const SettingsPage: React.FC = () => {
           </div>
         </div>
 
+        {/* Aviso de Quota de Armazenamento se >= 70% */}
+        {storageUsage.isNearQuota && (
+          <div className="p-3 bg-amber-500/10 border-2 border-almox-status-baixo text-almox-tinta text-xs space-y-1">
+            <div className="flex items-center gap-2 font-bold text-almox-status-baixo uppercase">
+              <Icon name="warning" className="w-4 h-4 text-almox-status-baixo" />
+              <span>ALERTA DE CAPACIDADE: QUOTA DE ARMAZENAMENTO EM {storageUsage.quotaPercent}%</span>
+            </div>
+            <p className="font-sans leading-relaxed">
+              O armazenamento local do navegador atingiu {storageUsage.mb} MB de ~5.00 MB estimados.
+              Para evitar perda de dados por bloqueio de quota do navegador, exporte um backup JSON imediatamente
+              ou utilize a opção de limpeza de dados após o backup.
+            </p>
+          </div>
+        )}
+
         {/* Métricas do Ambiente */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-almox-papel border border-almox-linha p-3 text-xs">
           <div>
@@ -654,7 +694,9 @@ export const SettingsPage: React.FC = () => {
           </div>
           <div>
             <span className="text-[10px] uppercase font-bold text-almox-aco block">USO STORAGE</span>
-            <span className="font-bold text-sm text-almox-tinta">{storageUsage.kb} KB ({storageUsage.mb} MB)</span>
+            <span className="font-bold text-sm text-almox-tinta">
+              {storageUsage.kb} KB ({storageUsage.quotaPercent}%)
+            </span>
           </div>
           <div>
             <span className="text-[10px] uppercase font-bold text-almox-aco block">ERROS REGISTRADOS</span>
@@ -663,6 +705,40 @@ export const SettingsPage: React.FC = () => {
             </span>
           </div>
         </div>
+
+        {/* Quarentena de Dados (Recuperação de Emergência) */}
+        {quarantineSnapshots.length > 0 && (
+          <div className="border border-almox-status-baixo/40 bg-amber-50/20 p-3 space-y-2 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="font-bold uppercase text-almox-tinta flex items-center gap-1.5">
+                <Icon name="package" className="w-3.5 h-3.5 text-almox-status-baixo" />
+                CÓPIAS EM QUARENTENA ({quarantineSnapshots.length} DE NO MÁXIMO 3):
+              </span>
+              <span className="text-[10px] text-almox-aco uppercase font-mono">BACKUP AUTOMÁTICO DE SEGURANÇA</span>
+            </div>
+            <div className="divide-y divide-almox-linha border border-almox-linha bg-almox-papel">
+              {quarantineSnapshots.map((snap) => (
+                <div key={snap.key} className="p-2 flex items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <span className="font-mono text-[11px] font-bold text-almox-tinta block">{snap.key}</span>
+                    <span className="text-[10px] text-almox-aco block">
+                      Criado em: {new Date(snap.date).toLocaleString('pt-BR')} • {(snap.sizeBytes / 1024).toFixed(1)} KB
+                    </span>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    icon="undo"
+                    onClick={() => setQuarantineToRestore(snap.key)}
+                    title="Restaurar banco para o estado salvo nesta quarentena"
+                  >
+                    RESTAURAR
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Lista dos Últimos Erros Registrados */}
         <div>
@@ -704,6 +780,17 @@ export const SettingsPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Confirmação: Restaurar Cópia de Quarentena */}
+      <ConfirmDialog
+        isOpen={quarantineToRestore !== null}
+        title="Restaurar Cópia da Quarentena"
+        message={`Deseja restaurar os dados salvos no snapshot "${quarantineToRestore}"? O estado atual do sistema será substituído pelo conteúdo preservado na quarentena.`}
+        confirmLabel="Restaurar Quarentena"
+        isDestructive={true}
+        onConfirm={handleConfirmRestoreQuarantine}
+        onCancel={() => setQuarantineToRestore(null)}
+      />
 
       {/* Modal da Trilha de Auditoria */}
       <AuditTrailModal

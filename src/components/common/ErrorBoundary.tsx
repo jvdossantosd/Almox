@@ -1,6 +1,6 @@
 import { Component, ErrorInfo, ReactNode } from 'react';
 import { Icon } from './Icon';
-import { recordDiagnosticError } from '../../lib/storage';
+import { recordDiagnosticError, getRawEmergencyBackup } from '../../lib/storage';
 import { useInventoryStore } from '../../store/useInventoryStore';
 
 interface Props {
@@ -41,8 +41,12 @@ export class ErrorBoundary extends Component<Props, State> {
 
   private handleExportEmergencyBackup = () => {
     try {
-      const state = useInventoryStore.getState();
-      const jsonStr = state.exportDataAsJSON();
+      // 1. Prioriza leitura do localStorage bruto para funcionar mesmo se o estado React/Zustand estiver quebrado
+      let jsonStr = getRawEmergencyBackup();
+      if (!jsonStr) {
+        const state = useInventoryStore.getState();
+        jsonStr = state.exportDataAsJSON();
+      }
       const blob = new Blob([jsonStr], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');

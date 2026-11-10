@@ -74,28 +74,168 @@ export function clearDiagnosticErrors(): void {
 }
 
 /**
- * Retorna estatísticas de uso em bytes e megabytes do localStorage
+ * Gera identificadores únicos resilientes compatíveis com contextos seguros e inseguros (sem crypto.randomUUID)
  */
-export function getStorageUsage(): { bytes: number; kb: number; mb: number; itemCount: number } {
+export function generateSafeId(prefix = 'id'): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return `${prefix}-${crypto.randomUUID()}`;
+    }
+  } catch {}
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+/**
+ * Acessa com segurança o objeto localStorage do navegador sem lançar exceção em janelas anônimas
+ */
+export function getSafeLocalStorage(): Storage | null {
+  try {
+    if (typeof window !== 'undefined' && 'localStorage' in window && window.localStorage) {
+      const testKey = '__almox_access_probe__';
+      window.localStorage.setItem(testKey, '1');
+      window.localStorage.removeItem(testKey);
+      return window.localStorage;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+/**
+ * Mantém no máximo 3 cópias de quarentena mais recentes, removendo as antigas para preservar a cota do storage
+ */
+export function pruneOldQuarantines(storage?: Storage | null): void {
+  const store = storage || getSafeLocalStorage();
+  if (!store) return;
+  try {
+    const quarantineKeys: string[] = [];
+    for (let i = 0; i < store.length; i++) {
+      const k = store.key(i);
+      if (k && k.includes('-quarantine-')) {
+        quarantineKeys.push(k);
+      }
+    }
+    // Ordenar decrescente pelo carimbo de data no final da chave
+    quarantineKeys.sort((a, b) => b.localeCompare(a));
+    // Manter no máximo 3 cópias
+    for (let j = 3; j < quarantineKeys.length; j++) {
+      const keyToRemove = quarantineKeys[j];
+      if (keyToRemove) store.removeItem(keyToRemove);
+    }
+  } catch {}
+}
+
+/**
+ * Lista os instantâneos de dados em quarentena disponíveis para restauração
+ */
+export function listQuarantineSnapshots(): { key: string; date: string; sizeBytes: number }[] {
+  const snapshots: { key: string; date: string; sizeBytes: number }[] = [];
+  const store = getSafeLocalStorage();
+  if (!store) return [];
+  try {
+    for (let i = 0; i < store.length; i++) {
+      const k = store.key(i);
+      if (k && k.includes('-quarantine-')) {
+        const val = store.getItem(k) || '';
+        const match = k.match(/-quarantine-(\d+)/);
+        const timestamp = match && match[1] ? Number(match[1]) : Date.now();
+        snapshots.push({
+          key: k,
+          date: new Date(timestamp).toISOString(),
+          sizeBytes: val.length * 2,
+        });
+      }
+    }
+    snapshots.sort((a, b) => b.key.localeCompare(a.key));
+  } catch {}
+  return snapshots;
+}
+
+/**
+ * Restaura e sanitiza o banco de dados a partir de uma chave de quarentena salva
+ */
+export function restoreFromQuarantine(quarantineKey: string): boolean {
+  const store = getSafeLocalStorage();
+  if (!store) return false;
+  try {
+    const raw = store.getItem(quarantineKey);
+    if (!raw) return false;
+
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return false;
+    }
+
+    if (parsed && typeof parsed === 'object') {
+      const stateObj = 'state' in parsed ? (parsed as { state: unknown }).state : parsed;
+      const sanitized = validateAndSanitizeStoredState(stateObj);
+      const envelope = JSON.stringify({ state: sanitized, version: 1 });
+      store.setItem('almox-inventory-storage', envelope);
+      return true;
+    }
+  } catch (err) {
+    recordDiagnosticError(err, 'restoreFromQuarantine');
+  }
+  return false;
+}
+
+/**
+ * Retorna o JSON bruto persistido no storage para download de emergência pelo ErrorBoundary
+ */
+export function getRawEmergencyBackup(): string | null {
+  const store = getSafeLocalStorage();
+  if (store) {
+    try {
+      const raw = store.getItem('almox-inventory-storage');
+      if (raw && raw.trim().length > 0) {
+        return raw;
+      }
+    } catch {}
+  }
+  return null;
+}
+
+/**
+ * Retorna estatísticas de uso em bytes, megabytes e percentual de quota do localStorage (5 MB padrão)
+ */
+export function getStorageUsage(): {
+  bytes: number;
+  kb: number;
+  mb: number;
+  itemCount: number;
+  quotaPercent: number;
+  isNearQuota: boolean;
+} {
   let totalBytes = 0;
   let count = 0;
-  try {
-    if (typeof localStorage !== 'undefined') {
-      count = localStorage.length;
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
+  const store = getSafeLocalStorage();
+
+  if (store) {
+    try {
+      count = store.length;
+      for (let i = 0; i < store.length; i++) {
+        const key = store.key(i);
         if (key) {
-          const val = localStorage.getItem(key) || '';
+          const val = store.getItem(key) || '';
           totalBytes += (key.length + val.length) * 2; // UTF-16 aproximado
         }
       }
-    }
-  } catch {}
+    } catch {}
+  }
+
+  const maxQuotaBytes = 5 * 1024 * 1024; // 5 MB típica cota de navegador
+  const quotaPercent = Math.min(100, Math.round((totalBytes / maxQuotaBytes) * 100));
+
   return {
     bytes: totalBytes,
     kb: Math.round(totalBytes / 1024),
     mb: Number((totalBytes / (1024 * 1024)).toFixed(2)),
     itemCount: count,
+    quotaPercent,
+    isNearQuota: quotaPercent >= 70,
   };
 }
 
@@ -145,6 +285,7 @@ export function createResilientStorage(preferredStorage?: Storage) {
             const quarantineKey = `${key}-quarantine-${Date.now()}`;
             try {
               preferredStorage.setItem(quarantineKey, raw);
+              pruneOldQuarantines(preferredStorage);
             } catch {}
 
             recordDiagnosticError(

@@ -32,10 +32,15 @@ export function parseLocaleNumber(
   let cleaned = trimmed
     .replace(/[R$\s\u00A0]/g, '');
 
-  // Detectar formato brasileiro: se tiver ponto e vírgula (ex: 1.250,50) ou só vírgula (ex: 1,5)
+  // Detectar formato brasileiro ou internacional: se tiver ponto e vírgula
   if (cleaned.includes(',') && cleaned.includes('.')) {
-    // 1.250,50 -> remove ponto dos milhares e troca vírgula por ponto
-    cleaned = cleaned.replace(/\./g, '').replace(',', '.');
+    if (cleaned.indexOf(',') < cleaned.indexOf('.')) {
+      // Formato americano: 1,250.50 -> remove vírgula de milhar
+      cleaned = cleaned.replace(/,/g, '');
+    } else {
+      // Formato brasileiro: 1.250,50 -> remove ponto de milhar e troca vírgula por ponto
+      cleaned = cleaned.replace(/\./g, '').replace(',', '.');
+    }
   } else if (cleaned.includes(',')) {
     // 1,5 -> 1.5
     cleaned = cleaned.replace(',', '.');
@@ -76,13 +81,14 @@ export function formatDate(dateInput: string | Date | undefined | null): string 
   if (!dateInput) return '-';
 
   if (typeof dateInput === 'string') {
-    const match = dateInput.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (match) {
-      const [, year, month, day] = match;
+    const trimmed = dateInput.trim();
+    // Se for formato simples YYYY-MM-DD sem hora, preserva os componentes exatos
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      const [year, month, day] = trimmed.split('-');
       return `${day}/${month}/${year}`;
     }
     try {
-      const d = parseISO(dateInput);
+      const d = parseISO(trimmed);
       if (!isValid(d)) return '-';
       return format(d, 'dd/MM/yyyy', { locale: ptBR });
     } catch {
@@ -105,11 +111,6 @@ export function formatDateTime(dateInput: string | Date | undefined | null): str
   if (!dateInput) return '-';
 
   if (typeof dateInput === 'string') {
-    const match = dateInput.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
-    if (match) {
-      const [, year, month, day, hours, minutes] = match;
-      return `${day}/${month}/${year} ${hours}:${minutes}`;
-    }
     try {
       const d = parseISO(dateInput);
       if (!isValid(d)) return '-';
@@ -140,11 +141,11 @@ export function toInputDateFormat(dateInput?: string | Date): string {
   }
 
   if (typeof dateInput === 'string') {
-    const match = dateInput.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (match) {
-      return `${match[1]}-${match[2]}-${match[3]}`;
+    const trimmed = dateInput.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      return trimmed;
     }
-    const d = parseISO(dateInput);
+    const d = parseISO(trimmed);
     if (isValid(d)) {
       return format(d, 'yyyy-MM-dd');
     }
